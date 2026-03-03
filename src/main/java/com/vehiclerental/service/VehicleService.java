@@ -1,0 +1,106 @@
+package com.vehiclerental.service;
+
+import com.vehiclerental.dto.VehicleDTO;
+import com.vehiclerental.model.Vehicle;
+import com.vehiclerental.repository.VehicleRepository;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.stereotype.Service;
+import java.time.LocalDate;
+import java.time.LocalDateTime;
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.Collectors;
+
+@Service
+public class VehicleService {
+    @Autowired
+    private VehicleRepository vehicleRepository;
+
+    public List<VehicleDTO> getAllVehicles() {
+        return vehicleRepository.findAll().stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public Optional<VehicleDTO> getVehicleById(Long id) {
+        return vehicleRepository.findById(id).map(this::convertToDTO);
+    }
+
+    public List<VehicleDTO> getAvailableVehicles(LocalDate startDate, LocalDate endDate) {
+        return vehicleRepository.findAvailableVehicles(startDate, endDate).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public List<VehicleDTO> getVehiclesByType(String vehicleType) {
+        return vehicleRepository.findByVehicleType(vehicleType).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public VehicleDTO addVehicle(VehicleDTO vehicleDTO) {
+        Vehicle vehicle = new Vehicle();
+        vehicle.setName(vehicleDTO.getName());
+        vehicle.setModel(vehicleDTO.getModel());
+        vehicle.setVehicleType(vehicleDTO.getVehicleType());
+        vehicle.setRegistrationNumber(vehicleDTO.getRegistrationNumber());
+        vehicle.setDailyRate(vehicleDTO.getDailyRate());
+        vehicle.setStatus(Vehicle.VehicleStatus.AVAILABLE);
+        vehicle.setFuelType(vehicleDTO.getFuelType());
+        vehicle.setTransmission(vehicleDTO.getTransmission());
+        vehicle.setCapacity(vehicleDTO.getCapacity());
+        vehicle.setMileage(vehicleDTO.getMileage());
+        vehicle.setImageUrl(vehicleDTO.getImageUrl());
+        vehicle.setCreatedAt(LocalDateTime.now());
+
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        return convertToDTO(savedVehicle);
+    }
+
+    public VehicleDTO updateVehicle(Long id, VehicleDTO vehicleDTO) {
+        Optional<Vehicle> vehicleOptional = vehicleRepository.findById(id);
+        if (vehicleOptional.isEmpty()) {
+            return null;
+        }
+
+        Vehicle vehicle = vehicleOptional.get();
+        if (vehicleDTO.getName() != null) vehicle.setName(vehicleDTO.getName());
+        if (vehicleDTO.getModel() != null) vehicle.setModel(vehicleDTO.getModel());
+        if (vehicleDTO.getVehicleType() != null) vehicle.setVehicleType(vehicleDTO.getVehicleType());
+        if (vehicleDTO.getDailyRate() != null) vehicle.setDailyRate(vehicleDTO.getDailyRate());
+        if (vehicleDTO.getStatus() != null) vehicle.setStatus(Vehicle.VehicleStatus.valueOf(vehicleDTO.getStatus()));
+        if (vehicleDTO.getFuelType() != null) vehicle.setFuelType(vehicleDTO.getFuelType());
+        if (vehicleDTO.getTransmission() != null) vehicle.setTransmission(vehicleDTO.getTransmission());
+        if (vehicleDTO.getCapacity() != null) vehicle.setCapacity(vehicleDTO.getCapacity());
+        if (vehicleDTO.getMileage() != null) vehicle.setMileage(vehicleDTO.getMileage());
+        if (vehicleDTO.getImageUrl() != null) vehicle.setImageUrl(vehicleDTO.getImageUrl());
+
+        Vehicle updatedVehicle = vehicleRepository.save(vehicle);
+        return convertToDTO(updatedVehicle);
+    }
+
+    public boolean deleteVehicle(Long id) {
+        if (vehicleRepository.existsById(id)) {
+            vehicleRepository.deleteById(id);
+            return true;
+        }
+        return false;
+    }
+
+    private VehicleDTO convertToDTO(Vehicle vehicle) {
+        return new VehicleDTO(
+                vehicle.getId(),
+                vehicle.getName(),
+                vehicle.getModel(),
+                vehicle.getVehicleType(),
+                vehicle.getRegistrationNumber(),
+                vehicle.getDailyRate(),
+                vehicle.getStatus().toString(),
+                vehicle.getFuelType(),
+                vehicle.getTransmission(),
+                vehicle.getCapacity(),
+                vehicle.getMileage(),
+                vehicle.getImageUrl()
+        );
+    }
+}
