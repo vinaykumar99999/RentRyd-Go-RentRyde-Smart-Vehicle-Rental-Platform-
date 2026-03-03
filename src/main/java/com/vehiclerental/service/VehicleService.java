@@ -7,6 +7,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
+import org.springframework.lang.NonNull;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -22,17 +23,17 @@ public class VehicleService {
                 .collect(Collectors.toList());
     }
 
-    public Optional<VehicleDTO> getVehicleById(Long id) {
+    public Optional<VehicleDTO> getVehicleById(@NonNull Long id) {
         return vehicleRepository.findById(id).map(this::convertToDTO);
     }
 
-    public List<VehicleDTO> getAvailableVehicles(LocalDate startDate, LocalDate endDate) {
+    public List<VehicleDTO> getAvailableVehicles(@NonNull LocalDate startDate, @NonNull LocalDate endDate) {
         return vehicleRepository.findAvailableVehicles(startDate, endDate).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
 
-    public List<VehicleDTO> getVehiclesByType(String vehicleType) {
+    public List<VehicleDTO> getVehiclesByType(@NonNull String vehicleType) {
         return vehicleRepository.findByVehicleType(vehicleType).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
@@ -57,7 +58,7 @@ public class VehicleService {
         return convertToDTO(savedVehicle);
     }
 
-    public VehicleDTO updateVehicle(Long id, VehicleDTO vehicleDTO) {
+    public VehicleDTO updateVehicle(@NonNull Long id, VehicleDTO vehicleDTO) {
         Optional<Vehicle> vehicleOptional = vehicleRepository.findById(id);
         if (vehicleOptional.isEmpty()) {
             return null;
@@ -79,7 +80,7 @@ public class VehicleService {
         return convertToDTO(updatedVehicle);
     }
 
-    public boolean deleteVehicle(Long id) {
+    public boolean deleteVehicle(@NonNull Long id) {
         if (vehicleRepository.existsById(id)) {
             vehicleRepository.deleteById(id);
             return true;
@@ -87,7 +88,7 @@ public class VehicleService {
         return false;
     }
 
-    private VehicleDTO convertToDTO(Vehicle vehicle) {
+    private VehicleDTO convertToDTO(@NonNull Vehicle vehicle) {
         return new VehicleDTO(
                 vehicle.getId(),
                 vehicle.getName(),

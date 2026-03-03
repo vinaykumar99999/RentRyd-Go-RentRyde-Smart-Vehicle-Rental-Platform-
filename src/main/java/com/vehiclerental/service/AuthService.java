@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import org.springframework.lang.NonNull;
 
 @Service
 public class AuthService {
@@ -72,7 +73,7 @@ public class AuthService {
         return userRepository.findByEmail(email);
     }
 
-    public Optional<User> getUserById(Long id) {
+    public Optional<User> getUserById(@NonNull Long id) {
         return userRepository.findById(id);
     }
 }

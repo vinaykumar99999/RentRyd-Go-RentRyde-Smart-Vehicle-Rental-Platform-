@@ -10,6 +10,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Component;
 import java.time.LocalDateTime;
 import java.util.Optional;
+import org.springframework.lang.NonNull;
 
 @Component
 public class DataInitializer implements CommandLineRunner {
@@ -79,7 +80,7 @@ public class DataInitializer implements CommandLineRunner {
         }
     }
 
-    private Vehicle createVehicle(String name, String model, String type, String regNum, java.math.BigDecimal dailyRate, String status, String fuelType, String transmission, Integer capacity, Integer mileage) {
+    private @NonNull Vehicle createVehicle(String name, String model, String type, String regNum, java.math.BigDecimal dailyRate, String status, String fuelType, String transmission, Integer capacity, Integer mileage) {
         Vehicle vehicle = new Vehicle();
         vehicle.setName(name);
         vehicle.setModel(model);

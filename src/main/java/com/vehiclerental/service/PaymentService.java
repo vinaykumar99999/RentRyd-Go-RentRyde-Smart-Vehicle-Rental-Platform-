@@ -10,6 +10,7 @@ import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
 import java.util.Optional;
 import java.util.UUID;
+import org.springframework.lang.NonNull;
 
 @Service
 public class PaymentService {
@@ -20,7 +21,7 @@ public class PaymentService {
     private BookingRepository bookingRepository;
 
 
-    public PaymentDTO processPayment(Long bookingId, String paymentMethod) {
+    public PaymentDTO processPayment(@NonNull Long bookingId, String paymentMethod) {
         Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
         if (bookingOptional.isEmpty()) {
             return null;
@@ -53,15 +54,15 @@ public class PaymentService {
         return convertToDTO(savedPayment);
     }
 
-    public Optional<PaymentDTO> getPaymentByBookingId(Long bookingId) {
+    public Optional<PaymentDTO> getPaymentByBookingId(@NonNull Long bookingId) {
         return paymentRepository.findByBookingId(bookingId).map(this::convertToDTO);
     }
 
-    public Optional<PaymentDTO> getPaymentById(Long id) {
+    public Optional<PaymentDTO> getPaymentById(@NonNull Long id) {
         return paymentRepository.findById(id).map(this::convertToDTO);
     }
 
-    private PaymentDTO convertToDTO(Payment payment) {
+    private PaymentDTO convertToDTO(@NonNull Payment payment) {
         return new PaymentDTO(
                 payment.getId(),
                 payment.getBooking().getId(),

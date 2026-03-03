@@ -15,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import org.springframework.lang.NonNull;
 
 @Service
 public class BookingService {
@@ -29,7 +30,7 @@ public class BookingService {
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.18");
 
-    public BookingDTO createBooking(BookingDTO bookingDTO) {
+    public BookingDTO createBooking(@NonNull BookingDTO bookingDTO) {
         Optional<User> userOptional = userRepository.findById(bookingDTO.getUserId());
         Optional<Vehicle> vehicleOptional = vehicleRepository.findById(bookingDTO.getVehicleId());
 
@@ -66,17 +67,17 @@ public class BookingService {
         return convertToDTO(savedBooking);
     }
 
-    public List<BookingDTO> getBookingsByUserId(Long userId) {
+    public List<BookingDTO> getBookingsByUserId(@NonNull Long userId) {
         return bookingRepository.findByUserId(userId).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }
 
-    public Optional<BookingDTO> getBookingById(Long id) {
+    public Optional<BookingDTO> getBookingById(@NonNull Long id) {
         return bookingRepository.findById(id).map(this::convertToDTO);
     }
 
-    public BookingDTO updateBookingStatus(Long id, String status) {
+    public BookingDTO updateBookingStatus(@NonNull Long id, String status) {
         Optional<Booking> bookingOptional = bookingRepository.findById(id);
         if (bookingOptional.isEmpty()) {
             return null;
@@ -88,7 +89,7 @@ public class BookingService {
         return convertToDTO(updatedBooking);
     }
 
-    public boolean cancelBooking(Long id) {
+    public boolean cancelBooking(@NonNull Long id) {
         Optional<Booking> bookingOptional = bookingRepository.findById(id);
         if (bookingOptional.isEmpty()) {
             return false;
@@ -106,7 +107,7 @@ public class BookingService {
                 .collect(Collectors.toList());
     }
 
-    public BookingDTO convertToDTO(Booking booking) {
+    public BookingDTO convertToDTO(@NonNull Booking booking) {
         return new BookingDTO(
                 booking.getId(),
                 booking.getUser().getId(),
