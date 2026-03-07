@@ -48,6 +48,7 @@ public class SecurityConfig {
                 .requestMatchers("/vehicles/**").permitAll()
                 .requestMatchers("/upload/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
+                .requestMatchers("/api/upload/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/bookings/**").authenticated()
                 .requestMatchers("/payments/**").authenticated()
