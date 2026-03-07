@@ -15,6 +15,7 @@ import java.time.temporal.ChronoUnit;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
+import java.util.Objects;
 import org.springframework.lang.NonNull;
 
 @Service
@@ -30,12 +31,32 @@ public class BookingService {
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.18");
 
-    public BookingDTO createBooking(@NonNull BookingDTO bookingDTO) {
-        Optional<User> userOptional = userRepository.findById(bookingDTO.getUserId());
-        Optional<Vehicle> vehicleOptional = vehicleRepository.findById(bookingDTO.getVehicleId());
+    public BookingDTO createBooking(BookingDTO bookingDTO) {
+        if (bookingDTO == null || bookingDTO.getUserId() == null || bookingDTO.getVehicleId() == null) {
+            throw new IllegalArgumentException("Invalid booking data: missing required fields");
+        }
+        Long userId = Objects.requireNonNull(bookingDTO.getUserId());
+        Long vehicleId = Objects.requireNonNull(bookingDTO.getVehicleId());
+        Optional<User> userOptional = userRepository.findById(userId);
+        Optional<Vehicle> vehicleOptional = vehicleRepository.findById(vehicleId);
 
-        if (userOptional.isEmpty() || vehicleOptional.isEmpty()) {
-            return null;
+        if (userOptional.isEmpty()) {
+            throw new IllegalArgumentException("User not found with ID: " + userId);
+        }
+        if (vehicleOptional.isEmpty()) {
+            throw new IllegalArgumentException("Vehicle not found with ID: " + vehicleId);
+        }
+
+        // Check for date overlap with existing bookings
+        List<Booking> overlappingBookings = bookingRepository.findOverlappingBookings(
+            vehicleId, 
+            bookingDTO.getStartDate(), 
+            bookingDTO.getEndDate()
+        );
+        
+        if (!overlappingBookings.isEmpty()) {
+            // Vehicle is already booked for these dates
+            throw new IllegalStateException("Vehicle is not available for the selected dates");
         }
 
         User user = userOptional.get();
@@ -105,6 +126,46 @@ public class BookingService {
         return bookingRepository.findAll().stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
+    }
+
+    public List<BookingDTO> getPendingBookings() {
+        return bookingRepository.findByStatus(Booking.BookingStatus.PENDING).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
+    public BookingDTO approveBooking(@NonNull Long id) {
+        Optional<Booking> bookingOptional = bookingRepository.findById(id);
+        if (bookingOptional.isEmpty()) {
+            return null;
+        }
+
+        Booking booking = bookingOptional.get();
+        // Only approve PENDING bookings
+        if (booking.getStatus() != Booking.BookingStatus.PENDING) {
+            return null;
+        }
+
+        booking.setStatus(Booking.BookingStatus.CONFIRMED);
+        Booking updatedBooking = bookingRepository.save(booking);
+        return convertToDTO(updatedBooking);
+    }
+
+    public BookingDTO declineBooking(@NonNull Long id) {
+        Optional<Booking> bookingOptional = bookingRepository.findById(id);
+        if (bookingOptional.isEmpty()) {
+            return null;
+        }
+
+        Booking booking = bookingOptional.get();
+        // Only decline PENDING bookings
+        if (booking.getStatus() != Booking.BookingStatus.PENDING) {
+            return null;
+        }
+
+        booking.setStatus(Booking.BookingStatus.CANCELLED);
+        Booking updatedBooking = bookingRepository.save(booking);
+        return convertToDTO(updatedBooking);
     }
 
     public BookingDTO convertToDTO(@NonNull Booking booking) {

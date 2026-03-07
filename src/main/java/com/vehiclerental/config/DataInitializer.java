@@ -26,6 +26,26 @@ public class DataInitializer implements CommandLineRunner {
 
     @Override
     public void run(String... args) throws Exception {
+        // Create default super admin user if not exists
+        // To update admin credentials, either:
+        // 1. Delete the existing user from database and restart, OR
+        // 2. Use SQL: UPDATE users SET email='newemail', password='$2...' WHERE role='SUPER_ADMIN';
+        // Note: Password must be BCrypt encoded
+        Optional<User> superAdminUser = userRepository.findByEmail("superadmin@vehiclerental.com");
+        if (superAdminUser.isEmpty()) {
+            User superAdmin = new User();
+            superAdmin.setEmail("superadmin@vehiclerental.com");
+            superAdmin.setPassword(passwordEncoder.encode("superadmin123"));
+            superAdmin.setFirstName("Super");
+            superAdmin.setLastName("Admin");
+            superAdmin.setPhone("9999999999");
+            superAdmin.setAddress("Admin Headquarters");
+            superAdmin.setRole(User.UserRole.SUPER_ADMIN);
+            superAdmin.setCreatedAt(LocalDateTime.now());
+            userRepository.save(superAdmin);
+            System.out.println("[INIT] Super Admin created: superadmin@vehiclerental.com / superadmin123");
+        }
+
         // Create default admin user if not exists
         Optional<User> adminUser = userRepository.findByEmail("admin@vehiclerental.com");
         if (adminUser.isEmpty()) {
@@ -76,7 +96,9 @@ public class DataInitializer implements CommandLineRunner {
         };
 
         for (Vehicle vehicle : vehicles) {
-            vehicleRepository.save(vehicle);
+            if (vehicle != null) {
+                vehicleRepository.save(vehicle);
+            }
         }
     }
 

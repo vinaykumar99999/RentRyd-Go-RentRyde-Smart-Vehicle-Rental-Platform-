@@ -2,7 +2,9 @@ package com.vehiclerental.service;
 
 import com.vehiclerental.dto.VehicleDTO;
 import com.vehiclerental.model.Vehicle;
+import com.vehiclerental.model.User;
 import com.vehiclerental.repository.VehicleRepository;
+import com.vehiclerental.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
@@ -16,6 +18,9 @@ import java.util.stream.Collectors;
 public class VehicleService {
     @Autowired
     private VehicleRepository vehicleRepository;
+
+    @Autowired
+    private UserRepository userRepository;
 
     public List<VehicleDTO> getAllVehicles() {
         return vehicleRepository.findAll().stream()
@@ -39,6 +44,13 @@ public class VehicleService {
                 .collect(Collectors.toList());
     }
 
+    // Get vehicles by owner (admin)
+    public List<VehicleDTO> getVehiclesByOwner(Long ownerId) {
+        return vehicleRepository.findByOwnerId(ownerId).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+
     public VehicleDTO addVehicle(VehicleDTO vehicleDTO) {
         Vehicle vehicle = new Vehicle();
         vehicle.setName(vehicleDTO.getName());
@@ -52,12 +64,22 @@ public class VehicleService {
         vehicle.setCapacity(vehicleDTO.getCapacity());
         vehicle.setMileage(vehicleDTO.getMileage());
         vehicle.setImageUrl(vehicleDTO.getImageUrl());
+        
+        // Set owner if provided - validate that owner exists
+        Long ownerId = vehicleDTO.getOwnerId();
+        if (ownerId != null) {
+            User owner = userRepository.findById(ownerId)
+                .orElseThrow(() -> new IllegalArgumentException("Owner not found with ID: " + ownerId));
+            vehicle.setOwner(owner);
+        }
+        
         vehicle.setCreatedAt(LocalDateTime.now());
 
         Vehicle savedVehicle = vehicleRepository.save(vehicle);
         return convertToDTO(savedVehicle);
     }
 
+    @SuppressWarnings("null")
     public VehicleDTO updateVehicle(@NonNull Long id, VehicleDTO vehicleDTO) {
         Optional<Vehicle> vehicleOptional = vehicleRepository.findById(id);
         if (vehicleOptional.isEmpty()) {
@@ -76,8 +98,7 @@ public class VehicleService {
         if (vehicleDTO.getMileage() != null) vehicle.setMileage(vehicleDTO.getMileage());
         if (vehicleDTO.getImageUrl() != null) vehicle.setImageUrl(vehicleDTO.getImageUrl());
 
-        Vehicle updatedVehicle = vehicleRepository.save(vehicle);
-        return convertToDTO(updatedVehicle);
+        return convertToDTO(vehicleRepository.save(vehicle));
     }
 
     public boolean deleteVehicle(@NonNull Long id) {
@@ -89,6 +110,10 @@ public class VehicleService {
     }
 
     private VehicleDTO convertToDTO(@NonNull Vehicle vehicle) {
+        Long ownerId = null;
+        if (vehicle.getOwner() != null) {
+            ownerId = vehicle.getOwner().getId();
+        }
         return new VehicleDTO(
                 vehicle.getId(),
                 vehicle.getName(),
@@ -101,7 +126,8 @@ public class VehicleService {
                 vehicle.getTransmission(),
                 vehicle.getCapacity(),
                 vehicle.getMileage(),
-                vehicle.getImageUrl()
+                vehicle.getImageUrl(),
+                ownerId
         );
     }
 }

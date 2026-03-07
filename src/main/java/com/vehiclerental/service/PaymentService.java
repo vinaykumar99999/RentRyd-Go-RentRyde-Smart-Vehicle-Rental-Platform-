@@ -24,14 +24,20 @@ public class PaymentService {
     public PaymentDTO processPayment(@NonNull Long bookingId, String paymentMethod) {
         Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
         if (bookingOptional.isEmpty()) {
-            return null;
+            throw new IllegalStateException("Booking not found");
         }
 
         Booking booking = bookingOptional.get();
+        
+        // Check if booking is confirmed by admin
+        if (booking.getStatus() != Booking.BookingStatus.CONFIRMED) {
+            throw new IllegalStateException("Booking must be approved by admin before payment");
+        }
+        
         Optional<Payment> existingPayment = paymentRepository.findByBookingId(bookingId);
 
         if (existingPayment.isPresent()) {
-            return null; // Payment already exists for this booking
+            throw new IllegalStateException("Payment already exists for this booking");
         }
 
         Payment payment = new Payment();
@@ -47,8 +53,8 @@ public class PaymentService {
 
         Payment savedPayment = paymentRepository.save(payment);
 
-        // Update booking status to confirmed
-        booking.setStatus(Booking.BookingStatus.CONFIRMED);
+        // Update booking status to ACTIVE after payment
+        booking.setStatus(Booking.BookingStatus.ACTIVE);
         bookingRepository.save(booking);
 
         return convertToDTO(savedPayment);

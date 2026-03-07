@@ -30,12 +30,18 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                 String email = tokenProvider.getEmailFromToken(token);
                 String role = tokenProvider.getRoleFromToken(token);
 
+                System.out.println("[JwtAuthFilter] Token validated for email: " + email + ", role: " + role);
+
                 Collection<GrantedAuthority> authorities = new ArrayList<>();
                 authorities.add(new SimpleGrantedAuthority("ROLE_" + role));
+
+                System.out.println("[JwtAuthFilter] Added authority: ROLE_" + role);
 
                 UsernamePasswordAuthenticationToken authentication = 
                     new UsernamePasswordAuthenticationToken(email, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
+            } else {
+                System.out.println("[JwtAuthFilter] Token is null or invalid");
             }
         } catch (Exception e) {
             logger.error("Cannot set user authentication: {}", e);

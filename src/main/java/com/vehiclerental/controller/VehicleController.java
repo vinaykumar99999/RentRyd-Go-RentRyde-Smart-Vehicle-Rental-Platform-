@@ -2,11 +2,15 @@ package com.vehiclerental.controller;
 
 import com.vehiclerental.dto.ApiResponse;
 import com.vehiclerental.dto.VehicleDTO;
+import com.vehiclerental.model.User;
 import com.vehiclerental.service.VehicleService;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.lang.NonNull;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
@@ -25,7 +29,7 @@ public class VehicleController {
     }
 
     @GetMapping("/{id}")
-    public ResponseEntity<ApiResponse<VehicleDTO>> getVehicleById(@PathVariable Long id) {
+    public ResponseEntity<ApiResponse<VehicleDTO>> getVehicleById(@PathVariable @NonNull Long id) {
         Optional<VehicleDTO> vehicle = vehicleService.getVehicleById(id);
         if (vehicle.isPresent()) {
             return ResponseEntity.ok(ApiResponse.success("Vehicle retrieved successfully", vehicle.get()));
@@ -36,27 +40,47 @@ public class VehicleController {
 
     @GetMapping("/available")
     public ResponseEntity<ApiResponse<List<VehicleDTO>>> getAvailableVehicles(
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate startDate,
-            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) LocalDate endDate) {
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @NonNull LocalDate startDate,
+            @RequestParam @DateTimeFormat(iso = DateTimeFormat.ISO.DATE) @NonNull LocalDate endDate) {
         List<VehicleDTO> vehicles = vehicleService.getAvailableVehicles(startDate, endDate);
         return ResponseEntity.ok(ApiResponse.success("Available vehicles retrieved", vehicles));
     }
 
     @GetMapping("/type/{vehicleType}")
-    public ResponseEntity<ApiResponse<List<VehicleDTO>>> getVehiclesByType(@PathVariable String vehicleType) {
+    public ResponseEntity<ApiResponse<List<VehicleDTO>>> getVehiclesByType(@PathVariable @NonNull String vehicleType) {
         List<VehicleDTO> vehicles = vehicleService.getVehiclesByType(vehicleType);
         return ResponseEntity.ok(ApiResponse.success("Vehicles retrieved by type", vehicles));
     }
 
+    // Get current user's vehicles (for admin/vehicle owner)
+    @GetMapping("/my-vehicles")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    public ResponseEntity<ApiResponse<List<VehicleDTO>>> getMyVehicles(@AuthenticationPrincipal User user) {
+        if (user == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        List<VehicleDTO> vehicles = vehicleService.getVehiclesByOwner(user.getId());
+        return ResponseEntity.ok(ApiResponse.success("My vehicles retrieved successfully", vehicles));
+    }
+
     @PostMapping
-    public ResponseEntity<ApiResponse<VehicleDTO>> addVehicle(@RequestBody VehicleDTO vehicleDTO) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    public ResponseEntity<ApiResponse<VehicleDTO>> addVehicle(
+            @RequestBody VehicleDTO vehicleDTO,
+            @AuthenticationPrincipal User user) {
+        // Set the owner from authenticated user
+        if (vehicleDTO.getOwnerId() == null && user != null) {
+            vehicleDTO.setOwnerId(user.getId());
+        }
         VehicleDTO newVehicle = vehicleService.addVehicle(vehicleDTO);
         return ResponseEntity.status(HttpStatus.CREATED)
                 .body(ApiResponse.success("Vehicle added successfully", newVehicle));
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(@PathVariable Long id, @RequestBody VehicleDTO vehicleDTO) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(@PathVariable @NonNull Long id, @RequestBody VehicleDTO vehicleDTO) {
         VehicleDTO updatedVehicle = vehicleService.updateVehicle(id, vehicleDTO);
         if (updatedVehicle != null) {
             return ResponseEntity.ok(ApiResponse.success("Vehicle updated successfully", updatedVehicle));
@@ -66,7 +90,8 @@ public class VehicleController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<ApiResponse<String>> deleteVehicle(@PathVariable Long id) {
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    public ResponseEntity<ApiResponse<String>> deleteVehicle(@PathVariable @NonNull Long id) {
         if (vehicleService.deleteVehicle(id)) {
             return ResponseEntity.ok(ApiResponse.success("Vehicle deleted successfully", "Vehicle with id " + id + " deleted"));
         }

@@ -8,7 +8,7 @@ export const authService = {
       firstName,
       lastName,
       phone,
-      address,
+      address
     });
   },
 

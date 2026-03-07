@@ -38,7 +38,11 @@ public class AuthService {
         user.setLastName(request.getLastName());
         user.setPhone(request.getPhone());
         user.setAddress(request.getAddress());
+        
+        // SECURITY FIX: Always default to CUSTOMER role for new registrations
+        // Role assignment should only be done by existing admins through admin endpoints
         user.setRole(User.UserRole.CUSTOMER);
+        
         user.setCreatedAt(LocalDateTime.now());
 
         User savedUser = userRepository.save(user);

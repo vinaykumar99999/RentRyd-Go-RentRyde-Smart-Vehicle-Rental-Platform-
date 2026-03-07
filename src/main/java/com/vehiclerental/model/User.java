@@ -33,7 +33,7 @@ public class User {
     private String address;
 
     @Enumerated(EnumType.STRING)
-    @Column(columnDefinition = "ENUM('CUSTOMER', 'ADMIN') DEFAULT 'CUSTOMER'")
+    @Column(columnDefinition = "ENUM('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN') DEFAULT 'CUSTOMER'")
     private UserRole role = UserRole.CUSTOMER;
 
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -54,6 +54,6 @@ public class User {
     }
 
     public enum UserRole {
-        CUSTOMER, ADMIN
+        CUSTOMER, ADMIN, ADMIN_VEHICLE_OWNER, SUPER_ADMIN
     }
 }

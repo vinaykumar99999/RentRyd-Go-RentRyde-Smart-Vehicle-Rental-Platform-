@@ -12,7 +12,7 @@ CREATE TABLE IF NOT EXISTS users (
     last_name VARCHAR(50),
     phone VARCHAR(15),
     address VARCHAR(255),
-    role ENUM('CUSTOMER', 'ADMIN') DEFAULT 'CUSTOMER',
+    role ENUM('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN') DEFAULT 'CUSTOMER',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_email (email),
@@ -33,10 +33,13 @@ CREATE TABLE IF NOT EXISTS vehicles (
     capacity INT,
     mileage INT DEFAULT 0,
     image_url VARCHAR(255),
+    owner_id BIGINT,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
     INDEX idx_status (status),
-    INDEX idx_vehicle_type (vehicle_type)
+    INDEX idx_vehicle_type (vehicle_type),
+    INDEX idx_owner_id (owner_id),
+    FOREIGN KEY (owner_id) REFERENCES users(id) ON DELETE SET NULL
 );
 
 -- Bookings Table
@@ -56,8 +59,8 @@ CREATE TABLE IF NOT EXISTS bookings (
     status ENUM('PENDING', 'CONFIRMED', 'ACTIVE', 'COMPLETED', 'CANCELLED') DEFAULT 'PENDING',
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (user_id) REFERENCES users(id),
-    FOREIGN KEY (vehicle_id) REFERENCES vehicles(id),
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
+    FOREIGN KEY (vehicle_id) REFERENCES vehicles(id) ON DELETE SET NULL,
     INDEX idx_user_id (user_id),
     INDEX idx_vehicle_id (vehicle_id),
     INDEX idx_status (status),
@@ -77,8 +80,8 @@ CREATE TABLE IF NOT EXISTS payments (
     payment_date TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
-    FOREIGN KEY (booking_id) REFERENCES bookings(id),
-    FOREIGN KEY (user_id) REFERENCES users(id),
+    FOREIGN KEY (booking_id) REFERENCES bookings(id) ON DELETE SET NULL,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE SET NULL,
     INDEX idx_booking_id (booking_id),
     INDEX idx_user_id (user_id),
     INDEX idx_status (status)

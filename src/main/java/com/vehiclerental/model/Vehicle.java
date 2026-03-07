@@ -47,6 +47,11 @@ public class Vehicle {
     @Column(name = "image_url")
     private String imageUrl;
 
+    // Owner (Admin/Vehicle Owner) who added this vehicle
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "owner_id")
+    private User owner;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private LocalDateTime createdAt;
 

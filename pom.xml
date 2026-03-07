@@ -27,11 +27,7 @@
     </properties>
 
     <repositories>
-        <repository>
-            <id>mysql</id>
-            <name>MySQL Maven Repository</name>
-            <url>https://repo.mysql.com/maven2</url>
-        </repository>
+        <!-- Using Maven Central for mysql-connector-j -->
     </repositories>
     <dependencies>
         <!-- Spring Web -->

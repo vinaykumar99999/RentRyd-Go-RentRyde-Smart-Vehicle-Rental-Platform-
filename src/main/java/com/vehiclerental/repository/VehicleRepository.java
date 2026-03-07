@@ -14,8 +14,11 @@ public interface VehicleRepository extends JpaRepository<Vehicle, Long> {
     
     List<Vehicle> findByVehicleType(String vehicleType);
     
+    // Find vehicles by owner ID
+    List<Vehicle> findByOwnerId(Long ownerId);
+    
     @Query("SELECT v FROM Vehicle v WHERE v.status = 'AVAILABLE' AND v.id NOT IN " +
-           "(SELECT b.vehicle.id FROM Booking b WHERE b.status != 'CANCELLED' " +
+           "(SELECT b.vehicle.id FROM Booking b WHERE b.status NOT IN ('CANCELLED', 'COMPLETED') " +
            "AND ((b.startDate <= :endDate AND b.endDate >= :startDate)))")
     List<Vehicle> findAvailableVehicles(@Param("startDate") LocalDate startDate, 
                                        @Param("endDate") LocalDate endDate);

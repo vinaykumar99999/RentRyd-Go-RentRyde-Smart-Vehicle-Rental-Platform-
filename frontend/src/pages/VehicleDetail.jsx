@@ -13,6 +13,8 @@ const VehicleDetail = () => {
   const [bookingLoading, setBookingLoading] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
+  const [showTerms, setShowTerms] = useState(false);
+  const [agreedToTerms, setAgreedToTerms] = useState(false);
 
   const user = authService.getUser();
 
@@ -40,6 +42,22 @@ const VehicleDetail = () => {
       return;
     }
 
+    if (!startDate || !endDate) {
+      setError('Please select start and end dates');
+      return;
+    }
+
+    // Show terms dialog first
+    setShowTerms(true);
+  };
+
+  const handleConfirmBooking = async () => {
+    if (!agreedToTerms) {
+      setError('Please agree to the terms and conditions to proceed.');
+      return;
+    }
+
+    setShowTerms(false);
     setBookingLoading(true);
     setError('');
     setSuccess('');
@@ -207,6 +225,80 @@ const VehicleDetail = () => {
           </p>
         </div>
       </div>
+
+      {/* Terms and Conditions Modal */}
+      {showTerms && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
+          <div className="bg-white rounded-lg max-w-2xl w-full max-h-[80vh] overflow-y-auto">
+            <div className="p-6">
+              <h2 className="text-2xl font-bold mb-4">Terms and Conditions</h2>
+              <div className="prose max-w-none text-sm text-gray-600 mb-6">
+                <h3 className="font-semibold text-gray-800 mb-2">1. Rental Agreement</h3>
+                <p className="mb-4">By booking this vehicle, you agree to enter into a rental agreement with VRMS. The rental period begins on the start date and ends on the end date specified in your booking.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">2. Insurance Coverage</h3>
+                <p className="mb-4">Comprehensive insurance coverage is mandatory for all rentals. The cost of insurance is included in your rental price. Coverage includes:</p>
+                <ul className="list-disc pl-5 mb-4">
+                  <li>Collision Damage Waiver (CDW)</li>
+                  <li>Third Party Liability Insurance</li>
+                  <li>Personal Accident Insurance</li>
+                  <li>Theft Protection</li>
+                </ul>
+
+                <h3 className="font-semibold text-gray-800 mb-2">3. Driver Requirements</h3>
+                <p className="mb-4">All drivers must be at least 21 years of age and possess a valid driver's license. Additional driver fees may apply for additional drivers.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">4. Vehicle Condition</h3>
+                <p className="mb-4">The vehicle must be returned in the same condition as when rented. Any damage beyond normal wear and tear will be charged to the renter.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">5. Cancellation Policy</h3>
+                <p className="mb-4">Free cancellation is available up to 24 hours before the pickup time. After that, a one-day rental fee may be charged.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">6. Fuel Policy</h3>
+                <p className="mb-4">The vehicle will be provided with a full tank of fuel and should be returned with a full tank. A refueling charge will apply if the tank is not full.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">7. Late Returns</h3>
+                <p className="mb-4">Late returns will be charged at an hourly rate. Returns more than 2 hours late will be charged for an additional day.</p>
+
+                <h3 className="font-semibold text-gray-800 mb-2">8. Liability</h3>
+                <p className="mb-4">The renter is responsible for any damages to third parties or their property during the rental period, up to the coverage limits specified in the insurance policy.</p>
+              </div>
+
+              <div className="flex items-center gap-2 mb-4">
+                <input
+                  type="checkbox"
+                  id="agreeTermsModal"
+                  checked={agreedToTerms}
+                  onChange={(e) => setAgreedToTerms(e.target.checked)}
+                  className="w-4 h-4 text-blue-600"
+                />
+                <label htmlFor="agreeTermsModal" className="text-sm text-gray-700">
+                  I have read and agree to the terms and conditions
+                </label>
+              </div>
+
+              <div className="flex gap-4">
+                <button
+                  onClick={() => {
+                    setShowTerms(false);
+                    setAgreedToTerms(false);
+                  }}
+                  className="flex-1 px-4 py-2 border border-gray-300 rounded-lg text-gray-700 hover:bg-gray-50 transition-colors"
+                >
+                  Cancel
+                </button>
+                <button
+                  onClick={handleConfirmBooking}
+                  disabled={!agreedToTerms || bookingLoading}
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 disabled:opacity-50 transition-colors"
+                >
+                  {bookingLoading ? 'Processing...' : 'Confirm Booking'}
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };

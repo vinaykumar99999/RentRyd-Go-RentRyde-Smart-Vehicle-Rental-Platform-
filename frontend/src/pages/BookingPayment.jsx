@@ -63,6 +63,45 @@ const BookingPayment = () => {
     return <div className="text-center py-12">Booking not found</div>;
   }
 
+  if (booking.status !== 'CONFIRMED') {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-12">
+        <h1 className="text-4xl font-bold mb-8">Booking Payment</h1>
+        <div className="card text-center py-12">
+          {booking.status === 'PENDING' ? (
+            <>
+              <div className="text-6xl mb-4">⏳</div>
+              <h2 className="text-2xl font-bold mb-4">Awaiting Admin Approval</h2>
+              <p className="text-gray-600 mb-4">
+                Your booking request is pending approval from the administrator.
+                You will be notified once your booking is approved.
+              </p>
+            </>
+          ) : booking.status === 'CANCELLED' ? (
+            <>
+              <div className="text-6xl mb-4">❌</div>
+              <h2 className="text-2xl font-bold mb-4">Booking Declined</h2>
+              <p className="text-gray-600 mb-4">
+                Your booking request has been declined by the administrator.
+              </p>
+            </>
+          ) : (
+            <>
+              <div className="text-6xl mb-4">ℹ️</div>
+              <h2 className="text-2xl font-bold mb-4">Booking Status: {booking.status}</h2>
+            </>
+          )}
+          <button
+            onClick={() => navigate('/my-bookings')}
+            className="btn-primary mt-4"
+          >
+            Back to My Bookings
+          </button>
+        </div>
+      </div>
+    );
+  }
+
   return (
     <div className="max-w-4xl mx-auto px-4 py-12">
       <h1 className="text-4xl font-bold mb-8">Complete Your Booking</h1>

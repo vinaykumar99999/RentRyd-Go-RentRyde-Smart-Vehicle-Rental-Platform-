@@ -16,7 +16,7 @@ const MyBookings = () => {
   const fetchBookings = async () => {
     try {
       setLoading(true);
-      const response = await api.get(`/bookings/user/${user.id}`);
+      const response = await api.get('/bookings');
       if (response.data.success) {
         setBookings(response.data.data);
       }
@@ -105,13 +105,18 @@ const MyBookings = () => {
               <div className="mt-4 flex gap-4">
                 {booking.status !== 'COMPLETED' && booking.status !== 'CANCELLED' && (
                   <>
-                    {booking.status === 'PENDING' && (
+                    {booking.status === 'CONFIRMED' && (
                       <Link
                         to={`/booking/${booking.id}`}
                         className="btn-primary"
                       >
                         Complete Payment
                       </Link>
+                    )}
+                    {booking.status === 'PENDING' && (
+                      <div className="bg-yellow-50 border border-yellow-200 text-yellow-800 px-4 py-2 rounded">
+                        ⏳ Waiting for admin approval
+                      </div>
                     )}
                     <button
                       onClick={() => handleCancel(booking.id)}

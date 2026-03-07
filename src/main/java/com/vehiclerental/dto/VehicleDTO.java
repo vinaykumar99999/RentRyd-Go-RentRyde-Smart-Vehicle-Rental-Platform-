@@ -21,4 +21,5 @@ public class VehicleDTO {
     private Integer capacity;
     private Integer mileage;
     private String imageUrl;
+    private Long ownerId;
 }

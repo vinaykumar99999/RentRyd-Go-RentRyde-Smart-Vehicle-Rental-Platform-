@@ -1,16 +1,28 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import authService from '../services/auth';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
-  const user = authService.getUser();
-  const isAuthenticated = authService.isAuthenticated();
+  const [user, setUser] = useState(null);
+  const [isAuthenticated, setIsAuthenticated] = useState(false);
+
+  // Update auth state when component mounts or when navigating
+  useEffect(() => {
+    const updateAuth = () => {
+      setUser(authService.getUser());
+      setIsAuthenticated(authService.isAuthenticated());
+    };
+    
+    // Check on mount and when the component becomes visible
+    updateAuth();
+  }, []);
 
   const handleLogout = () => {
     authService.logout();
-    navigate('/login');
+    // Force a full page reload to reset all state
+    window.location.href = '/home';
   };
 
   return (
@@ -27,10 +39,12 @@ const Navbar = () => {
             
             {isAuthenticated && (
               <>
-                {user?.role === 'ADMIN' && (
+                {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
                   <Link to="/admin/dashboard" className="hover:text-blue-200">Admin</Link>
                 )}
-                <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
+                {user?.role === 'CUSTOMER' && (
+                  <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
+                )}
                 <span className="text-blue-200">{user?.email}</span>
                 <button
                   onClick={handleLogout}
@@ -43,6 +57,7 @@ const Navbar = () => {
             
             {!isAuthenticated && (
               <>
+                <Link to="/admin-login" className="hover:text-blue-200">Admin</Link>
                 <Link to="/login" className="hover:text-blue-200">Login</Link>
                 <Link to="/register" className="bg-green-600 px-4 py-2 rounded hover:bg-green-700">
                   Register
@@ -66,10 +81,12 @@ const Navbar = () => {
             
             {isAuthenticated && (
               <>
-                {user?.role === 'ADMIN' && (
+                {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
                   <Link to="/admin/dashboard" className="hover:text-blue-200">Admin</Link>
                 )}
-                <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
+                {user?.role === 'CUSTOMER' && (
+                  <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
+                )}
                 <button
                   onClick={handleLogout}
                   className="bg-red-600 px-4 py-2 rounded hover:bg-red-700 text-left"
@@ -81,6 +98,7 @@ const Navbar = () => {
             
             {!isAuthenticated && (
               <>
+                <Link to="/admin-login" className="hover:text-blue-200">Admin</Link>
                 <Link to="/login" className="hover:text-blue-200">Login</Link>
                 <Link to="/register" className="bg-green-600 px-4 py-2 rounded hover:bg-green-700">
                   Register

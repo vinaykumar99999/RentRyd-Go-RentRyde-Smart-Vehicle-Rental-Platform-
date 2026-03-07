@@ -1,10 +1,16 @@
-import React, { useState, useEffect } from 'react';
-import api from '../services/api';
+import React, { useState, useEffect, useRef } from 'react';
+import api, { imageApi } from '../services/api';
 
 const AdminVehicles = () => {
   const [vehicles, setVehicles] = useState([]);
   const [loading, setLoading] = useState(true);
   const [showForm, setShowForm] = useState(false);
+  const [editingVehicle, setEditingVehicle] = useState(null);
+  const [uploading, setUploading] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const fileInputRef = useRef(null);
+  const editFileInputRef = useRef(null);
+  
   const [formData, setFormData] = useState({
     name: '',
     model: '',
@@ -15,7 +21,25 @@ const AdminVehicles = () => {
     transmission: 'Automatic',
     capacity: 5,
     mileage: 0,
+    imageUrl: '',
+    status: 'AVAILABLE',
   });
+
+  const [editFormData, setEditFormData] = useState({
+    name: '',
+    model: '',
+    vehicleType: 'Sedan',
+    registrationNumber: '',
+    dailyRate: '',
+    fuelType: 'Petrol',
+    transmission: 'Automatic',
+    capacity: 5,
+    mileage: 0,
+    imageUrl: '',
+    status: 'AVAILABLE',
+  });
+
+  const [migrating, setMigrating] = useState(false);
 
   useEffect(() => {
     fetchVehicles();
@@ -25,7 +49,13 @@ const AdminVehicles = () => {
     try {
       const response = await api.get('/vehicles');
       if (response.data.success) {
-        setVehicles(response.data.data);
+        const vehiclesWithUrlFix = response.data.data.map(vehicle => ({
+          ...vehicle,
+          imageUrl: vehicle.imageUrl?.startsWith('/uploads/') 
+            ? `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}${vehicle.imageUrl}`
+            : vehicle.imageUrl
+        }));
+        setVehicles(vehiclesWithUrlFix);
       }
     } catch (err) {
       alert('Failed to load vehicles');
@@ -40,6 +70,69 @@ const AdminVehicles = () => {
       ...prev,
       [name]: value
     }));
+  };
+
+  const handleEditChange = (e) => {
+    const { name, value } = e.target;
+    setEditFormData(prev => ({
+      ...prev,
+      [name]: value
+    }));
+  };
+
+  // Handle file upload
+  const handleImageUpload = async (e, isEdit = false) => {
+    const file = e.target.files[0];
+    if (!file) return;
+
+    // Validate file type
+    if (!file.type.startsWith('image/')) {
+      alert('Please select an image file');
+      return;
+    }
+
+    // Validate file size (max 5MB)
+    if (file.size > 5 * 1024 * 1024) {
+      alert('File size must be less than 5MB');
+      return;
+    }
+
+    setUploading(true);
+    setUploadProgress(0);
+
+    try {
+      const response = await api.uploadFile('/api/upload/image', file, (progressEvent) => {
+        const percentCompleted = Math.round((progressEvent.loaded * 100) / progressEvent.total);
+        setUploadProgress(percentCompleted);
+      });
+      
+      if (response.data.success) {
+        const imageUrl = response.data.data;
+        if (isEdit) {
+          setEditFormData(prev => ({ ...prev, imageUrl }));
+        } else {
+          setFormData(prev => ({ ...prev, imageUrl }));
+        }
+        alert('Image uploaded successfully!');
+      } else {
+        alert('Failed to upload: ' + (response.data.message || 'Unknown error'));
+      }
+    } catch (err) {
+      console.error('Upload error:', err);
+      alert('Failed to upload image. Please try again. Error: ' + err.message);
+    } finally {
+      setUploading(false);
+      setUploadProgress(0);
+    }
+  };
+
+  // Trigger file input click
+  const triggerFileInput = (isEdit = false) => {
+    if (isEdit && editFileInputRef.current) {
+      editFileInputRef.current.click();
+    } else if (fileInputRef.current) {
+      fileInputRef.current.click();
+    }
   };
 
   const handleSubmit = async (e) => {
@@ -63,11 +156,57 @@ const AdminVehicles = () => {
           transmission: 'Automatic',
           capacity: 5,
           mileage: 0,
+          imageUrl: '',
+          status: 'AVAILABLE',
         });
         setShowForm(false);
       }
     } catch (err) {
       alert('Failed to add vehicle');
+    }
+  };
+
+  const handleEdit = (vehicle) => {
+    setEditingVehicle(vehicle);
+    setEditFormData({
+      name: vehicle.name || '',
+      model: vehicle.model || '',
+      vehicleType: vehicle.vehicleType || 'Sedan',
+      registrationNumber: vehicle.registrationNumber || '',
+      dailyRate: vehicle.dailyRate || '',
+      fuelType: vehicle.fuelType || 'Petrol',
+      transmission: vehicle.transmission || 'Automatic',
+      capacity: vehicle.capacity || 5,
+      mileage: vehicle.mileage || 0,
+      imageUrl: vehicle.imageUrl || '',
+      status: vehicle.status || 'AVAILABLE',
+    });
+  };
+
+  const handleUpdate = async (e) => {
+    e.preventDefault();
+    try {
+      const response = await api.put(`/vehicles/${editingVehicle.id}`, {
+        name: editFormData.name,
+        model: editFormData.model,
+        vehicleType: editFormData.vehicleType,
+        registrationNumber: editFormData.registrationNumber,
+        dailyRate: parseFloat(editFormData.dailyRate),
+        fuelType: editFormData.fuelType,
+        transmission: editFormData.transmission,
+        capacity: parseInt(editFormData.capacity),
+        mileage: parseInt(editFormData.mileage),
+        imageUrl: editFormData.imageUrl,
+        status: editFormData.status,
+      });
+      if (response.data.success) {
+        setVehicles(vehicles.map(v => 
+          v.id === editingVehicle.id ? response.data.data : v
+        ));
+        setEditingVehicle(null);
+      }
+    } catch (err) {
+      alert('Failed to update vehicle');
     }
   };
 
@@ -89,132 +228,470 @@ const AdminVehicles = () => {
     <div className="max-w-7xl mx-auto px-4 py-12">
       <div className="flex justify-between items-center mb-8">
         <h1 className="text-4xl font-bold">Manage Vehicles</h1>
-        <button
-          onClick={() => setShowForm(!showForm)}
-          className="btn-primary"
-        >
-          {showForm ? 'Cancel' : '+ Add Vehicle'}
-        </button>
+        <div className="flex gap-3">
+          <button
+            onClick={async () => {
+              if (window.confirm('This will update all vehicle image URLs to use full URLs. Continue?')) {
+                setMigrating(true);
+                try {
+                  const response = await imageApi.migrateImageUrls();
+                  if (response.data.success) {
+                    const { updatedCount, skippedCount } = response.data.data;
+                    alert(`Migration complete! Updated ${updatedCount} vehicles, skipped ${skippedCount} vehicles.`);
+                    fetchVehicles();
+                  }
+                } catch (error) {
+                  alert('Migration failed: ' + (error.response?.data?.message || error.message));
+                } finally {
+                  setMigrating(false);
+                }
+              }
+            }}
+            disabled={migrating}
+            className="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition disabled:opacity-50"
+          >
+            {migrating ? 'Migrating...' : '🔧 Fix Image URLs'}
+          </button>
+          <button
+            onClick={() => setShowForm(!showForm)}
+            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+          >
+            {showForm ? 'Cancel' : '+ Add Vehicle'}
+          </button>
+        </div>
       </div>
 
       {showForm && (
-        <div className="card mb-8">
+        <div className="card mb-8 bg-white rounded-xl shadow-lg p-6">
           <h2 className="text-2xl font-bold mb-6">Add New Vehicle</h2>
           <form onSubmit={handleSubmit} className="space-y-4">
-            <div className="grid grid-cols-2 gap-4">
-              <input
-                type="text"
-                name="name"
-                placeholder="Vehicle Name"
-                value={formData.name}
-                onChange={handleChange}
-                required
-                className="input-field"
-              />
-              <input
-                type="text"
-                name="model"
-                placeholder="Model"
-                value={formData.model}
-                onChange={handleChange}
-                required
-                className="input-field"
-              />
-              <input
-                type="text"
-                name="registrationNumber"
-                placeholder="Registration Number"
-                value={formData.registrationNumber}
-                onChange={handleChange}
-                required
-                className="input-field"
-              />
-              <input
-                type="number"
-                name="dailyRate"
-                placeholder="Daily Rate"
-                value={formData.dailyRate}
-                onChange={handleChange}
-                required
-                className="input-field"
-              />
-              <select
-                name="vehicleType"
-                value={formData.vehicleType}
-                onChange={handleChange}
-                className="input-field"
-              >
-                <option>Sedan</option>
-                <option>SUV</option>
-                <option>Hatchback</option>
-              </select>
-              <select
-                name="fuelType"
-                value={formData.fuelType}
-                onChange={handleChange}
-                className="input-field"
-              >
-                <option>Petrol</option>
-                <option>Diesel</option>
-              </select>
-              <select
-                name="transmission"
-                value={formData.transmission}
-                onChange={handleChange}
-                className="input-field"
-              >
-                <option>Automatic</option>
-                <option>Manual</option>
-              </select>
-              <input
-                type="number"
-                name="capacity"
-                placeholder="Capacity"
-                value={formData.capacity}
-                onChange={handleChange}
-                className="input-field"
-              />
+            <div className="grid grid-cols-2 md:grid-cols-3 gap-4">
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Name *</label>
+                <input
+                  type="text"
+                  name="name"
+                  placeholder="Enter vehicle name"
+                  value={formData.name}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Model *</label>
+                <input
+                  type="text"
+                  name="model"
+                  placeholder="e.g., 2023"
+                  value={formData.model}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Registration Number *</label>
+                <input
+                  type="text"
+                  name="registrationNumber"
+                  placeholder="e.g., ABC-1234"
+                  value={formData.registrationNumber}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Daily Rate (₹) *</label>
+                <input
+                  type="number"
+                  name="dailyRate"
+                  placeholder="Enter daily rate"
+                  value={formData.dailyRate}
+                  onChange={handleChange}
+                  required
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
+                <select
+                  name="vehicleType"
+                  value={formData.vehicleType}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="Sedan">Sedan</option>
+                  <option value="SUV">SUV</option>
+                  <option value="Hatchback">Hatchback</option>
+                  <option value="Truck">Truck</option>
+                  <option value="Van">Van</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Transmission</label>
+                <select
+                  name="transmission"
+                  value={formData.transmission}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                >
+                  <option value="Automatic">Automatic</option>
+                  <option value="Manual">Manual</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Seating Capacity</label>
+                <input
+                  type="number"
+                  name="capacity"
+                  placeholder="e.g., 5"
+                  value={formData.capacity}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Mileage (km/l)</label>
+                <input
+                  type="number"
+                  name="mileage"
+                  placeholder="e.g., 20"
+                  value={formData.mileage}
+                  onChange={handleChange}
+                  className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                />
+              </div>
             </div>
-            <button type="submit" className="btn-primary w-full">
+
+            {/* Image Upload Section */}
+            <div className="border-2 border-dashed border-gray-300 rounded-lg p-4">
+              <div className="flex flex-col items-center">
+                <input
+                  type="file"
+                  ref={fileInputRef}
+                  accept="image/*"
+                  onChange={(e) => handleImageUpload(e, false)}
+                  className="hidden"
+                />
+                
+                {formData.imageUrl ? (
+                  <div className="relative">
+                    <img 
+                      src={formData.imageUrl} 
+                      alt="Vehicle preview" 
+                      className="w-48 h-32 object-cover rounded-lg"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setFormData(prev => ({ ...prev, imageUrl: '' }))}
+                      className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 w-6 h-6 flex items-center justify-center"
+                    >
+                      ×
+                    </button>
+                  </div>
+                ) : (
+                  <div className="text-center">
+                    {uploading ? (
+                      <div className="w-full max-w-xs bg-gray-200 rounded-full h-4 mb-2">
+                        <div 
+                          className="bg-blue-600 h-4 rounded-full transition-all"
+                          style={{ width: `${uploadProgress}%` }}
+                        />
+                        <p className="text-sm text-gray-600 mt-1">Uploading... {uploadProgress}%</p>
+                      </div>
+                    ) : (
+                      <>
+                        <div className="text-4xl text-gray-400 mb-2">📁</div>
+                        <p className="text-gray-500 mb-2">Click to upload vehicle image</p>
+                        <button
+                          type="button"
+                          onClick={() => triggerFileInput(false)}
+                          className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition"
+                        >
+                          Choose Image
+                        </button>
+                        <p className="text-xs text-gray-400 mt-2">Max 5MB (JPG, PNG, GIF)</p>
+                      </>
+                    )}
+                  </div>
+                )}
+              </div>
+            </div>
+
+            <button type="submit" className="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
               Add Vehicle
             </button>
           </form>
         </div>
       )}
 
+      {/* Edit Modal */}
+      {editingVehicle && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-xl shadow-2xl p-6 w-full max-w-2xl mx-4 max-h-[90vh] overflow-y-auto">
+            <h2 className="text-2xl font-bold mb-4">Edit Vehicle</h2>
+            <p className="text-gray-600 mb-4">{editingVehicle.name} - {editingVehicle.model}</p>
+            <form onSubmit={handleUpdate} className="space-y-4">
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Name *</label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={editFormData.name}
+                    onChange={handleEditChange}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Model *</label>
+                  <input
+                    type="text"
+                    name="model"
+                    value={editFormData.model}
+                    onChange={handleEditChange}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Registration Number *</label>
+                  <input
+                    type="text"
+                    name="registrationNumber"
+                    value={editFormData.registrationNumber}
+                    onChange={handleEditChange}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Daily Rate (₹) *</label>
+                  <input
+                    type="number"
+                    name="dailyRate"
+                    value={editFormData.dailyRate}
+                    onChange={handleEditChange}
+                    required
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Type</label>
+                  <select
+                    name="vehicleType"
+                    value={editFormData.vehicleType}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Sedan">Sedan</option>
+                    <option value="SUV">SUV</option>
+                    <option value="Hatchback">Hatchback</option>
+                    <option value="Truck">Truck</option>
+                    <option value="Van">Van</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Fuel Type</label>
+                  <select
+                    name="fuelType"
+                    value={editFormData.fuelType}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Petrol">Petrol</option>
+                    <option value="Diesel">Diesel</option>
+                    <option value="Electric">Electric</option>
+                    <option value="Hybrid">Hybrid</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Transmission</label>
+                  <select
+                    name="transmission"
+                    value={editFormData.transmission}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="Automatic">Automatic</option>
+                    <option value="Manual">Manual</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Seating Capacity</label>
+                  <input
+                    type="number"
+                    name="capacity"
+                    value={editFormData.capacity}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Mileage (km/l)</label>
+                  <input
+                    type="number"
+                    name="mileage"
+                    value={editFormData.mileage}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  />
+                </div>
+                <div>
+                  <label className="block text-sm font-medium text-gray-700 mb-1">Status</label>
+                  <select
+                    name="status"
+                    value={editFormData.status}
+                    onChange={handleEditChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                  >
+                    <option value="AVAILABLE">Available</option>
+                    <option value="MAINTENANCE">Maintenance</option>
+                    <option value="RENTED">Rented</option>
+                  </select>
+                </div>
+              </div>
+              
+              {/* Image Upload in Edit Mode */}
+              <div>
+                <label className="block text-sm font-medium text-gray-700 mb-1">Vehicle Image</label>
+                <div className="border-2 border-dashed border-gray-300 rounded-lg p-3">
+                  <input
+                    type="file"
+                    ref={editFileInputRef}
+                    accept="image/*"
+                    onChange={(e) => handleImageUpload(e, true)}
+                    className="hidden"
+                  />
+                  
+                  {editFormData.imageUrl ? (
+                    <div className="relative">
+                      <img 
+                        src={editFormData.imageUrl} 
+                        alt="Vehicle preview" 
+                        className="w-full h-40 object-cover rounded-lg"
+                      />
+                      <button
+                        type="button"
+                        onClick={() => setEditFormData(prev => ({ ...prev, imageUrl: '' }))}
+                        className="absolute -top-2 -right-2 bg-red-500 text-white rounded-full p-1 w-6 h-6 flex items-center justify-center"
+                      >
+                        ×
+                      </button>
+                    </div>
+                  ) : (
+                    <div className="text-center py-4">
+                      {uploading ? (
+                        <div className="w-full bg-gray-200 rounded-full h-4">
+                          <div 
+                            className="bg-blue-600 h-4 rounded-full transition-all"
+                            style={{ width: `${uploadProgress}%` }}
+                          />
+                          <p className="text-sm text-gray-600 mt-1">Uploading... {uploadProgress}%</p>
+                        </div>
+                      ) : (
+                        <>
+                          <div className="text-3xl text-gray-400 mb-2">📷</div>
+                          <button
+                            type="button"
+                            onClick={() => triggerFileInput(true)}
+                            className="px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm"
+                          >
+                            Upload New Image
+                          </button>
+                        </>
+                      )}
+                    </div>
+                  )}
+                </div>
+              </div>
+              
+              <div className="flex gap-3">
+                <button
+                  type="submit"
+                  className="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium"
+                >
+                  Update
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setEditingVehicle(null)}
+                  className="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <div className="overflow-x-auto">
-        <table className="w-full">
+        <table className="w-full bg-white rounded-xl shadow-lg overflow-hidden">
           <thead>
             <tr className="bg-gray-100 border-b">
-              <th className="px-4 py-2 text-left">Name</th>
-              <th className="px-4 py-2 text-left">Model</th>
-              <th className="px-4 py-2 text-left">Type</th>
-              <th className="px-4 py-2 text-left">Daily Rate</th>
-              <th className="px-4 py-2 text-left">Status</th>
-              <th className="px-4 py-2 text-left">Actions</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Image</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Name</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Model</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Type</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Daily Rate</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Status</th>
+              <th className="px-4 py-3 text-left text-sm font-semibold text-gray-700">Actions</th>
             </tr>
           </thead>
           <tbody>
             {vehicles.map(vehicle => (
               <tr key={vehicle.id} className="border-b hover:bg-gray-50">
-                <td className="px-4 py-2">{vehicle.name}</td>
-                <td className="px-4 py-2">{vehicle.model}</td>
-                <td className="px-4 py-2">{vehicle.vehicleType}</td>
-                <td className="px-4 py-2">₹{vehicle.dailyRate}</td>
-                <td className="px-4 py-2">
+                <td className="px-4 py-3">
+                  {vehicle.imageUrl ? (
+                    <img 
+                      src={vehicle.imageUrl} 
+                      alt={vehicle.name}
+                      className="w-16 h-12 object-cover rounded-lg"
+                      onError={(e) => {
+                        e.target.style.display = 'none';
+                        e.target.nextSibling.style.display = 'block';
+                      }}
+                    />
+                  ) : null}
+                  <div className={`w-16 h-12 bg-gray-200 rounded-lg flex items-center justify-center text-2xl ${
+                    vehicle.imageUrl ? 'hidden' : 'block'
+                  }`}>
+                    {vehicle.vehicleType === 'Sedan' ? '🚗' : 
+                     vehicle.vehicleType === 'SUV' ? '🚙' : 
+                     vehicle.vehicleType === 'Hatchback' ? '🚐' : '🚗'}
+                  </div>
+                </td>
+                <td className="px-4 py-3 font-medium">{vehicle.name}</td>
+                <td className="px-4 py-3 text-gray-600">{vehicle.model}</td>
+                <td className="px-4 py-3 text-gray-600">{vehicle.vehicleType}</td>
+                <td className="px-4 py-3 font-semibold text-green-600">₹{vehicle.dailyRate}</td>
+                <td className="px-4 py-3">
                   <span className={`px-2 py-1 rounded text-white text-xs font-medium ${
-                    vehicle.status === 'AVAILABLE' ? 'bg-green-600' : 'bg-red-600'
+                    vehicle.status === 'AVAILABLE' ? 'bg-green-600' : 
+                    vehicle.status === 'MAINTENANCE' ? 'bg-yellow-600' : 'bg-red-600'
                   }`}>
                     {vehicle.status}
                   </span>
                 </td>
-                <td className="px-4 py-2">
-                  <button
-                    onClick={() => handleDelete(vehicle.id)}
-                    className="text-red-600 hover:text-red-800 font-medium text-sm"
-                  >
-                    Delete
-                  </button>
+                <td className="px-4 py-3">
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => handleEdit(vehicle)}
+                      className="text-blue-600 hover:text-blue-800 font-medium text-sm px-2 py-1 bg-blue-50 rounded hover:bg-blue-100 transition"
+                    >
+                      Edit
+                    </button>
+                    <button
+                      onClick={() => handleDelete(vehicle.id)}
+                      className="text-red-600 hover:text-red-800 font-medium text-sm px-2 py-1 bg-red-50 rounded hover:bg-red-100 transition"
+                    >
+                      Delete
+                    </button>
+                  </div>
                 </td>
               </tr>
             ))}
