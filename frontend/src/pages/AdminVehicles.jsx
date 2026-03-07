@@ -108,12 +108,18 @@ const AdminVehicles = () => {
       
       if (response.data.success) {
         const imageUrl = response.data.data;
+        // Prepend API base URL to make the image displayable
+        const fullImageUrl = imageUrl.startsWith('/uploads/') 
+          ? `${import.meta.env.VITE_API_URL || 'http://localhost:8080'}${imageUrl}`
+          : imageUrl;
+        console.log('Uploaded image URL:', fullImageUrl);
         if (isEdit) {
-          setEditFormData(prev => ({ ...prev, imageUrl }));
+          setEditFormData(prev => ({ ...prev, imageUrl: fullImageUrl }));
         } else {
-          setFormData(prev => ({ ...prev, imageUrl }));
+          setFormData(prev => ({ ...prev, imageUrl: fullImageUrl }));
         }
-        alert('Image uploaded successfully!');
+        // Show success without blocking UI
+        setTimeout(() => alert('Image uploaded successfully!'), 100);
       } else {
         alert('Failed to upload: ' + (response.data.message || 'Unknown error'));
       }
@@ -213,10 +219,15 @@ const AdminVehicles = () => {
   const handleDelete = async (id) => {
     if (!window.confirm('Are you sure?')) return;
     try {
-      await api.delete(`/vehicles/${id}`);
-      setVehicles(vehicles.filter(v => v.id !== id));
+      const response = await api.delete(`/vehicles/${id}`);
+      if (response.data.success) {
+        setVehicles(vehicles.filter(v => v.id !== id));
+      } else {
+        alert(response.data.message || 'Failed to delete vehicle');
+      }
     } catch (err) {
-      alert('Failed to delete vehicle');
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to delete vehicle';
+      alert(errorMessage);
     }
   };
 

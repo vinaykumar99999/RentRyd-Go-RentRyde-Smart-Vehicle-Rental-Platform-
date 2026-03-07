@@ -30,7 +30,14 @@ api.interceptors.response.use(
   },
   (error) => {
     console.error('[v0] API Error:', error.response?.status, error.config?.url, error.response?.data);
-    if (error.response?.status === 401) {
+    
+    // Only redirect to login for 401 errors on non-modifying operations
+    // This prevents logout when delete/update operations fail
+    const isModifyingOperation = error.config?.method === 'delete' || 
+                                  error.config?.method === 'put' || 
+                                  error.config?.method === 'post';
+    
+    if (error.response?.status === 401 && !isModifyingOperation) {
       const user = JSON.parse(localStorage.getItem('user') || '{}');
       localStorage.removeItem('authToken');
       localStorage.removeItem('user');

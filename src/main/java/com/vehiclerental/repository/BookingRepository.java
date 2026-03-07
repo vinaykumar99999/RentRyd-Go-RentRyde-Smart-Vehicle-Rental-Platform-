@@ -16,6 +16,10 @@ public interface BookingRepository extends JpaRepository<Booking, Long> {
     
     List<Booking> findByStatus(Booking.BookingStatus status);
     
+    // Find active bookings for a vehicle (not cancelled or completed)
+    @Query("SELECT b FROM Booking b WHERE b.vehicle.id = :vehicleId AND b.status NOT IN ('CANCELLED', 'COMPLETED')")
+    List<Booking> findActiveBookingsByVehicleId(@Param("vehicleId") Long vehicleId);
+    
     // Check for overlapping bookings - returns bookings that overlap with the given date range
     @Query("SELECT b FROM Booking b WHERE b.vehicle.id = :vehicleId AND b.status NOT IN ('CANCELLED', 'COMPLETED') AND " +
            "((b.startDate <= :endDate AND b.endDate >= :startDate))")

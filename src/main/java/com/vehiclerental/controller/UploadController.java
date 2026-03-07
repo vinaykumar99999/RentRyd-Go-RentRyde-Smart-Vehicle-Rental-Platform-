@@ -1,6 +1,8 @@
 package com.vehiclerental.controller;
 
 import com.vehiclerental.dto.ApiResponse;
+import com.vehiclerental.model.Vehicle;
+import com.vehiclerental.repository.VehicleRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
@@ -14,6 +16,9 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
 @RestController
@@ -22,6 +27,12 @@ public class UploadController {
 
     @Value("${app.upload.dir:./uploads}")
     private String uploadDir;
+
+    @Value("${app.api.url:http://localhost:8080}")
+    private String apiUrl;
+
+    @Autowired
+    private VehicleRepository vehicleRepository;
 
     @PostMapping("/image")
     @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
@@ -76,6 +87,50 @@ public class UploadController {
         } catch (IOException e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Delete failed", e.getMessage()));
+        }
+    }
+
+    @PostMapping("/migrate-images")
+    @PreAuthorize("hasAnyRole('ADMIN', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Integer>>> migrateImageUrls() {
+        try {
+            List<Vehicle> vehicles = vehicleRepository.findAll();
+            int updatedCount = 0;
+            int skippedCount = 0;
+
+            for (Vehicle vehicle : vehicles) {
+                String imageUrl = vehicle.getImageUrl();
+                if (imageUrl != null && !imageUrl.isEmpty()) {
+                    // Check if URL is a relative path starting with /uploads/
+                    if (imageUrl.startsWith("/uploads/")) {
+                        // Convert to full URL
+                        String fullUrl = apiUrl + imageUrl;
+                        vehicle.setImageUrl(fullUrl);
+                        vehicleRepository.save(vehicle);
+                        updatedCount++;
+                    } else if (!imageUrl.startsWith("http://") && !imageUrl.startsWith("https://")) {
+                        // Handle other relative paths
+                        String fullUrl = apiUrl + "/" + imageUrl;
+                        vehicle.setImageUrl(fullUrl);
+                        vehicleRepository.save(vehicle);
+                        updatedCount++;
+                    } else {
+                        // Already has full URL
+                        skippedCount++;
+                    }
+                } else {
+                    skippedCount++;
+                }
+            }
+
+            Map<String, Integer> result = new HashMap<>();
+            result.put("updatedCount", updatedCount);
+            result.put("skippedCount", skippedCount);
+
+            return ResponseEntity.ok(ApiResponse.success("Image URLs migrated successfully", result));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Migration failed", e.getMessage()));
         }
     }
 }

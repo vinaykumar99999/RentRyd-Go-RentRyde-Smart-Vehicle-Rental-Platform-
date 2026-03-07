@@ -92,10 +92,19 @@ public class VehicleController {
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<String>> deleteVehicle(@PathVariable @NonNull Long id) {
-        if (vehicleService.deleteVehicle(id)) {
-            return ResponseEntity.ok(ApiResponse.success("Vehicle deleted successfully", "Vehicle with id " + id + " deleted"));
+        try {
+            if (vehicleService.deleteVehicle(id)) {
+                return ResponseEntity.ok(ApiResponse.success("Vehicle deleted successfully", "Vehicle with id " + id + " deleted"));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+        } catch (IllegalStateException e) {
+            // Vehicle has active bookings
+            return ResponseEntity.status(HttpStatus.CONFLICT)
+                    .body(ApiResponse.error("Cannot delete vehicle", e.getMessage()));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Delete failed", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
     }
 }

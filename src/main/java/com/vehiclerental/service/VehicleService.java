@@ -3,8 +3,10 @@ package com.vehiclerental.service;
 import com.vehiclerental.dto.VehicleDTO;
 import com.vehiclerental.model.Vehicle;
 import com.vehiclerental.model.User;
+import com.vehiclerental.model.Booking;
 import com.vehiclerental.repository.VehicleRepository;
 import com.vehiclerental.repository.UserRepository;
+import com.vehiclerental.repository.BookingRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDate;
@@ -21,6 +23,9 @@ public class VehicleService {
 
     @Autowired
     private UserRepository userRepository;
+
+    @Autowired
+    private BookingRepository bookingRepository;
 
     public List<VehicleDTO> getAllVehicles() {
         return vehicleRepository.findAll().stream()
@@ -103,6 +108,11 @@ public class VehicleService {
 
     public boolean deleteVehicle(@NonNull Long id) {
         if (vehicleRepository.existsById(id)) {
+            // Check for active bookings before deleting
+            List<Booking> activeBookings = bookingRepository.findActiveBookingsByVehicleId(id);
+            if (!activeBookings.isEmpty()) {
+                throw new IllegalStateException("Cannot delete vehicle with active bookings");
+            }
             vehicleRepository.deleteById(id);
             return true;
         }
