@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import api, { imageApi } from '../services/api';
+import api, { imageApi, vehicleApi } from '../services/api';
 
 const AdminVehicles = () => {
   const [vehicles, setVehicles] = useState([]);
@@ -38,6 +38,8 @@ const AdminVehicles = () => {
     imageUrl: '',
     status: 'AVAILABLE',
   });
+
+  const [updatingStatus, setUpdatingStatus] = useState(null);
 
   const [migrating, setMigrating] = useState(false);
 
@@ -217,17 +219,80 @@ const AdminVehicles = () => {
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Are you sure?')) return;
+    const vehicle = vehicles.find(v => v.id === id);
+    if (!vehicle) return;
+    
+    // First check if deletion is allowed
+    try {
+      const eligibilityResponse = await vehicleApi.checkDeletionEligibility(id);
+      const eligibility = eligibilityResponse.data.data;
+      
+      if (!eligibility.canDelete) {
+        // Show detailed information about why deletion is not allowed
+        let message = `\n❌ ${eligibility.message}\n\n`;
+        
+        if (eligibility.pendingBookings > 0) {
+          message += `📋 Pending Booking Requests: ${eligibility.pendingBookings}\n`;
+        }
+        if (eligibility.confirmedBookings > 0) {
+          message += `📅 Confirmed Bookings: ${eligibility.confirmedBookings}\n`;
+        }
+        if (eligibility.activeRentals > 0) {
+          message += `🚗 Active Rentals: ${eligibility.activeRentals}\n`;
+        }
+        if (eligibility.completedBookings > 0) {
+          message += `✅ Completed Bookings: ${eligibility.completedBookings}\n`;
+        }
+        if (eligibility.cancelledBookings > 0) {
+          message += `❌ Cancelled Bookings: ${eligibility.cancelledBookings} (these don't block deletion)\n`;
+        }
+        
+        message += `\n💡 To delete this vehicle, please:\n`;
+        if (eligibility.pendingBookings > 0 || eligibility.confirmedBookings > 0 || eligibility.activeRentals > 0) {
+          message += `- Cancel or wait for all bookings to complete\n`;
+        }
+        message += `- Or set vehicle status to MAINTENANCE to prevent new bookings`;
+        
+        alert(message);
+        return;
+      }
+    } catch (err) {
+      console.error('Error checking deletion eligibility:', err);
+      // Continue with normal deletion if check fails
+    }
+    
+    // If we get here, deletion is allowed - confirm with user
+    if (!window.confirm(`Are you sure you want to delete "${vehicle.name}"?\n\nThis action cannot be undone.`)) return;
+    
     try {
       const response = await api.delete(`/vehicles/${id}`);
       if (response.data.success) {
         setVehicles(vehicles.filter(v => v.id !== id));
+        alert('Vehicle deleted successfully!');
       } else {
         alert(response.data.message || 'Failed to delete vehicle');
       }
     } catch (err) {
       const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to delete vehicle';
       alert(errorMessage);
+    }
+  };
+
+  // Quick status update function - uses dedicated endpoint
+  const handleQuickStatusUpdate = async (vehicleId, newStatus) => {
+    setUpdatingStatus(vehicleId);
+    try {
+      const response = await vehicleApi.updateStatus(vehicleId, newStatus);
+      if (response.data.success) {
+        setVehicles(vehicles.map(v => 
+          v.id === vehicleId ? { ...v, status: newStatus } : v
+        ));
+      }
+    } catch (err) {
+      console.error('Status update error:', err);
+      alert('Failed to update status: ' + (err.response?.data?.message || err.message));
+    } finally {
+      setUpdatingStatus(null);
     }
   };
 
@@ -681,12 +746,29 @@ const AdminVehicles = () => {
                 <td className="px-4 py-3 text-gray-600">{vehicle.vehicleType}</td>
                 <td className="px-4 py-3 font-semibold text-green-600">₹{vehicle.dailyRate}</td>
                 <td className="px-4 py-3">
-                  <span className={`px-2 py-1 rounded text-white text-xs font-medium ${
-                    vehicle.status === 'AVAILABLE' ? 'bg-green-600' : 
-                    vehicle.status === 'MAINTENANCE' ? 'bg-yellow-600' : 'bg-red-600'
-                  }`}>
-                    {vehicle.status}
-                  </span>
+                  {updatingStatus === vehicle.id ? (
+                    <span className="text-gray-500 text-sm">Updating...</span>
+                  ) : (
+                    <div className="relative">
+                      <select
+                        value={vehicle.status}
+                        onChange={(e) => handleQuickStatusUpdate(vehicle.id, e.target.value)}
+                        className={`appearance-none px-3 py-1.5 pr-8 rounded-lg text-white text-xs font-semibold cursor-pointer transition-all hover:opacity-90 focus:outline-none focus:ring-2 focus:ring-offset-1 ${
+                          vehicle.status === 'AVAILABLE' ? 'bg-green-600 focus:ring-green-400' : 
+                          vehicle.status === 'MAINTENANCE' ? 'bg-yellow-600 focus:ring-yellow-400' : 'bg-red-600 focus:ring-red-400'
+                        }`}
+                      >
+                        <option value="AVAILABLE">✓ Available</option>
+                        <option value="MAINTENANCE">🔧 Maintenance</option>
+                        <option value="RENTED">🚗 Rented</option>
+                      </select>
+                      <div className="absolute right-2 top-1/2 transform -translate-y-1/2 pointer-events-none">
+                        <svg className="w-3 h-3 text-white" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 9l-7 7-7-7" />
+                        </svg>
+                      </div>
+                    </div>
+                  )}
                 </td>
                 <td className="px-4 py-3">
                   <div className="flex gap-2">

@@ -34,7 +34,7 @@ const Login = () => {
         authService.setAuthData(data.token, data);
         console.log('User role after login:', data.role);
         // Redirect based on role
-        if (data.role === 'ADMIN') {
+        if (data.role === 'ADMIN' || data.role === 'SUPER_ADMIN') {
           console.log('Redirecting to admin dashboard');
           window.location.href = '/admin/dashboard';
         } else {

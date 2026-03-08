@@ -21,6 +21,7 @@ import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 import java.util.Arrays;
+import org.springframework.http.HttpMethod;
 
 @Configuration
 @EnableWebSecurity
@@ -45,7 +46,11 @@ public class SecurityConfig {
                 .accessDeniedHandler(jsonAccessDeniedHandler()))
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers("/auth/**").permitAll()
-                .requestMatchers("/vehicles/**").permitAll()
+                .requestMatchers(HttpMethod.GET, "/vehicles/**").permitAll()
+                .requestMatchers(HttpMethod.PUT, "/vehicles/{id}/status").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.PUT, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.POST, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
+                .requestMatchers(HttpMethod.DELETE, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
                 .requestMatchers("/upload/**").permitAll()
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/api/upload/**").hasAnyRole("ADMIN", "SUPER_ADMIN")

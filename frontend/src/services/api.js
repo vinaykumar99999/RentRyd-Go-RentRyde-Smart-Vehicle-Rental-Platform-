@@ -101,6 +101,12 @@ export const adminReportsApi = {
   getReports: () => api.get('/admin/reports'),
 };
 
+// Vehicle API methods for admin
+export const vehicleApi = {
+  updateStatus: (vehicleId, status) => api.put(`/vehicles/${vehicleId}/status?status=${status}`),
+  checkDeletionEligibility: (vehicleId) => api.get(`/vehicles/${vehicleId}/deletion-eligibility`),
+};
+
 // Image Migration API methods
 export const imageApi = {
   migrateImageUrls: () => api.post('/api/upload/migrate-images'),

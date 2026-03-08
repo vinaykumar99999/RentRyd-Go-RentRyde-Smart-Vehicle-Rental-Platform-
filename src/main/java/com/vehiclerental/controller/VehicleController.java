@@ -2,6 +2,7 @@ package com.vehiclerental.controller;
 
 import com.vehiclerental.dto.ApiResponse;
 import com.vehiclerental.dto.VehicleDTO;
+import com.vehiclerental.dto.VehicleDeletionResponse;
 import com.vehiclerental.model.User;
 import com.vehiclerental.service.VehicleService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -54,7 +55,7 @@ public class VehicleController {
 
     // Get current user's vehicles (for admin/vehicle owner)
     @GetMapping("/my-vehicles")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<VehicleDTO>>> getMyVehicles(@AuthenticationPrincipal User user) {
         if (user == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
@@ -65,7 +66,7 @@ public class VehicleController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<VehicleDTO>> addVehicle(
             @RequestBody VehicleDTO vehicleDTO,
             @AuthenticationPrincipal User user) {
@@ -79,7 +80,7 @@ public class VehicleController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(@PathVariable @NonNull Long id, @RequestBody VehicleDTO vehicleDTO) {
         VehicleDTO updatedVehicle = vehicleService.updateVehicle(id, vehicleDTO);
         if (updatedVehicle != null) {
@@ -89,8 +90,34 @@ public class VehicleController {
                 .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
     }
 
+    // Update vehicle status only
+    @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicleStatus(
+            @PathVariable @NonNull Long id, 
+            @RequestParam @NonNull String status) {
+        VehicleDTO updatedVehicle = vehicleService.updateVehicleStatus(id, status);
+        if (updatedVehicle != null) {
+            return ResponseEntity.ok(ApiResponse.success("Vehicle status updated successfully", updatedVehicle));
+        }
+        return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+    }
+
+    // Check if vehicle can be deleted (admin only)
+    @GetMapping("/{id}/deletion-eligibility")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<VehicleDeletionResponse>> checkDeletionEligibility(@PathVariable @NonNull Long id) {
+        VehicleDeletionResponse response = vehicleService.checkDeletionEligibility(id);
+        if (response.getMessage().equals("Vehicle not found")) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+        }
+        return ResponseEntity.ok(ApiResponse.success("Deletion eligibility checked", response));
+    }
+
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<String>> deleteVehicle(@PathVariable @NonNull Long id) {
         try {
             if (vehicleService.deleteVehicle(id)) {
