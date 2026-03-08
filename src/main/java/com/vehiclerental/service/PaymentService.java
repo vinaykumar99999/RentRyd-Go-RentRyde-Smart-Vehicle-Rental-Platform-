@@ -20,6 +20,9 @@ public class PaymentService {
     @Autowired
     private BookingRepository bookingRepository;
 
+    @Autowired
+    private NotificationService notificationService;
+
 
     public PaymentDTO processPayment(@NonNull Long bookingId, String paymentMethod) {
         Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
@@ -80,5 +83,93 @@ public class PaymentService {
                 payment.getStatus().toString(),
                 payment.getPaymentDate()
         );
+    }
+
+    /**
+     * Process a full refund for a booking
+     * @param bookingId the booking to refund
+     * @param reason the reason for the refund
+     * @return the updated payment DTO with REFUNDED status
+     */
+    @SuppressWarnings("all")
+    @org.springframework.transaction.annotation.Transactional
+    public PaymentDTO processRefund(@NonNull Long bookingId, String reason) {
+        Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
+        if (bookingOptional.isEmpty()) {
+            throw new IllegalArgumentException("Booking not found with id: " + bookingId);
+        }
+
+        Booking booking = bookingOptional.get();
+        
+        // Find the payment for this booking
+        Optional<Payment> paymentOptional = paymentRepository.findByBookingId(bookingId);
+        if (paymentOptional.isEmpty()) {
+            throw new IllegalStateException("No payment found for booking: " + bookingId);
+        }
+
+        Payment payment = paymentOptional.get();
+        
+        // Check if already refunded
+        if (payment.getStatus() == Payment.PaymentStatus.REFUNDED) {
+            throw new IllegalStateException("Payment has already been refunded");
+        }
+
+        // Check if payment is completed
+        if (payment.getStatus() != Payment.PaymentStatus.COMPLETED) {
+            throw new IllegalStateException("Can only refund completed payments");
+        }
+
+        // Process the refund - in a real app, this would call a payment gateway API
+        // For now, we'll just mark it as refunded
+        payment.setStatus(Payment.PaymentStatus.REFUNDED);
+        payment.setUpdatedAt(LocalDateTime.now());
+        
+        Payment savedPayment = paymentRepository.save(payment);
+
+        // Send notification to the user about the refund
+        try {
+            String notificationTitle = "Refund Processed";
+            String notificationMessage = String.format(
+                "Your refund of ₹%.2f has been processed for your booking (ID: %d). %s",
+                payment.getAmount(),
+                bookingId,
+                reason != null ? "Reason: " + reason : ""
+            );
+            
+            notificationService.createNotificationWithDetails(
+                payment.getUser().getId(),
+                notificationTitle,
+                notificationMessage,
+                com.vehiclerental.model.Notification.NotificationType.REFUND_PROCESSED,
+                booking.getVehicle() != null ? booking.getVehicle().getId() : null,
+                bookingId,
+                payment.getAmount()
+            );
+        } catch (Exception e) {
+            // Log the error but don't fail the refund process
+            System.err.println("Failed to send refund notification: " + e.getMessage());
+        }
+
+        return convertToDTO(savedPayment);
+    }
+
+    /**
+     * Check if a booking has a completed payment that can be refunded
+     */
+    public boolean hasRefundablePayment(@NonNull Long bookingId) {
+        Optional<Payment> paymentOptional = paymentRepository.findByBookingId(bookingId);
+        return paymentOptional.isPresent() && 
+               paymentOptional.get().getStatus() == Payment.PaymentStatus.COMPLETED;
+    }
+
+    /**
+     * Get the refundable amount for a booking
+     */
+    public java.math.BigDecimal getRefundableAmount(@NonNull Long bookingId) {
+        Optional<Payment> paymentOptional = paymentRepository.findByBookingId(bookingId);
+        if (paymentOptional.isPresent() && paymentOptional.get().getStatus() == Payment.PaymentStatus.COMPLETED) {
+            return paymentOptional.get().getAmount();
+        }
+        return java.math.BigDecimal.ZERO;
     }
 }

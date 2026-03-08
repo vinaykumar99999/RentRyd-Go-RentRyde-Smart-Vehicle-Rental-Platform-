@@ -105,6 +105,17 @@ export const adminReportsApi = {
 export const vehicleApi = {
   updateStatus: (vehicleId, status) => api.put(`/vehicles/${vehicleId}/status?status=${status}`),
   checkDeletionEligibility: (vehicleId) => api.get(`/vehicles/${vehicleId}/deletion-eligibility`),
+  forceDelete: (vehicleId) => api.delete(`/vehicles/${vehicleId}/force`),
+};
+
+// Notification API methods
+export const notificationApi = {
+  getNotifications: () => api.get('/api/notifications'),
+  getUnreadNotifications: () => api.get('/api/notifications/unread'),
+  getUnreadCount: () => api.get('/api/notifications/unread-count'),
+  markAsRead: (notificationId) => api.put(`/api/notifications/${notificationId}/read`),
+  markAllAsRead: () => api.put('/api/notifications/read-all'),
+  deleteNotification: (notificationId) => api.delete(`/api/notifications/${notificationId}`),
 };
 
 // Image Migration API methods

@@ -59,13 +59,6 @@ const Home = () => {
     }
   ];
 
-  const stats = [
-    { value: '500+', label: 'Vehicles' },
-    { value: '10K+', label: 'Happy Customers' },
-    { value: '50+', label: 'Cities' },
-    { value: '4.8', label: 'Rating' }
-  ];
-
   const vehicleIcons = {
     'Sedan': '🚗',
     'SUV': '🚙',
@@ -168,16 +161,6 @@ const Home = () => {
                 </>
               )}
             </div>
-          </div>
-
-          {/* Stats */}
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-6 mt-20">
-            {stats.map((stat, index) => (
-              <div key={index} className="text-center">
-                <div className="text-4xl md:text-5xl font-bold text-white mb-2">{stat.value}</div>
-                <div className="text-blue-200 text-lg">{stat.label}</div>
-              </div>
-            ))}
           </div>
         </div>
 
@@ -407,57 +390,46 @@ const Home = () => {
         </div>
       </div>
 
-      {/* Testimonials */}
+      {/* How It Works */}
       <div className="bg-gray-50 py-20">
         <div className="max-w-7xl mx-auto px-4">
           <div className="text-center mb-16">
-            <span className="inline-block px-4 py-1 bg-yellow-100 text-yellow-600 rounded-full text-sm font-semibold mb-4">
-              Testimonials
+            <span className="inline-block px-4 py-1 bg-blue-100 text-blue-600 rounded-full text-sm font-semibold mb-4">
+              How It Works
             </span>
             <h2 className="text-4xl font-bold text-gray-800">
-              What Our Customers Say
+              Rent a Car in 3 Simple Steps
             </h2>
           </div>
 
           <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
             {[
               {
-                name: 'Rahul Sharma',
-                role: 'Business Traveler',
-                text: 'Excellent service! The booking process was smooth and the car was in perfect condition. Will definitely use again.',
-                rating: 5
+                step: '1',
+                title: 'Browse & Select',
+                description: 'Explore our wide range of vehicles and choose the one that best fits your needs and budget.',
+                icon: '🔍'
               },
               {
-                name: 'Priya Patel',
-                role: 'Family Traveler',
-                text: 'Great experience with VehicleRental. Affordable prices and excellent customer support. Highly recommended!',
-                rating: 5
+                step: '2',
+                title: 'Book Online',
+                description: 'Select your dates, complete the booking form, and confirm your reservation instantly.',
+                icon: '📅'
               },
               {
-                name: 'Amit Kumar',
-                role: 'Frequent Traveler',
-                text: 'Best car rental service I have used. The vehicles are well-maintained and the staff is very professional.',
-                rating: 5
+                step: '3',
+                title: 'Pick Up & Go',
+                description: 'Collect your vehicle from the pickup location and enjoy your journey with complete peace of mind.',
+                icon: '🚗'
               }
-            ].map((testimonial, index) => (
-              <div key={index} className="bg-white rounded-2xl p-8 shadow-md">
-                <div className="flex gap-1 mb-4">
-                  {[...Array(testimonial.rating)].map((_, i) => (
-                    <svg key={i} className="w-5 h-5 text-yellow-400" fill="currentColor" viewBox="0 0 20 20">
-                      <path d="M9.049 2.927c.3-.921 1.603-.921 1.902 0l1.07 3.292a1 1 0 00.95.69h3.462c.969 0 1.371 1.24.588 1.81l-2.8 2.034a1 1 0 00-.364 1.118l1.07 3.292c.3.921-.755 1.688-1.54 1.118l-2.8-2.034a1 1 0 00-1.175 0l-2.8 2.034c-.784.57-1.838-.197-1.539-1.118l1.07-3.292a1 1 0 00-.364-1.118L2.98 8.72c-.783-.57-.38-1.81.588-1.81h3.461a1 1 0 00.951-.69l1.07-3.292z" />
-                    </svg>
-                  ))}
+            ].map((item, index) => (
+              <div key={index} className="bg-white rounded-2xl p-8 shadow-md text-center">
+                <div className="w-16 h-16 bg-blue-100 rounded-full flex items-center justify-center text-3xl mb-6 mx-auto">
+                  {item.icon}
                 </div>
-                <p className="text-gray-600 mb-6 leading-relaxed">"{testimonial.text}"</p>
-                <div className="flex items-center gap-4">
-                  <div className="w-12 h-12 bg-gradient-to-br from-blue-500 to-indigo-600 rounded-full flex items-center justify-center text-white font-bold">
-                    {testimonial.name[0]}
-                  </div>
-                  <div>
-                    <div className="font-bold text-gray-800">{testimonial.name}</div>
-                    <div className="text-sm text-gray-500">{testimonial.role}</div>
-                  </div>
-                </div>
+                <div className="text-blue-600 font-bold text-sm mb-2">STEP {item.step}</div>
+                <h3 className="text-xl font-bold text-gray-800 mb-3">{item.title}</h3>
+                <p className="text-gray-600 leading-relaxed">{item.description}</p>
               </div>
             ))}
           </div>

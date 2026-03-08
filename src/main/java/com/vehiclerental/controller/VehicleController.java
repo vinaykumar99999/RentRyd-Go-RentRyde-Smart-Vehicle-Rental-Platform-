@@ -15,6 +15,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 @RestController
@@ -132,6 +133,30 @@ public class VehicleController {
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Delete failed", e.getMessage()));
+        }
+    }
+
+    /**
+     * Force delete a vehicle even with active bookings.
+     * This will cancel all pending/confirmed bookings and process refunds for paid bookings.
+     * Customers will be notified about the cancellation and refunds.
+     */
+    @DeleteMapping("/{id}/force")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> forceDeleteVehicle(@PathVariable @NonNull Long id) {
+        try {
+            Map<String, Object> result = vehicleService.forceDeleteVehicle(id);
+            if ((Boolean) result.get("success")) {
+                String message = String.format("Vehicle deleted successfully. %d booking(s) cancelled, %d refund(s) processed.",
+                    (Integer) result.get("cancelledBookings"),
+                    (Integer) result.get("refundedBookings"));
+                return ResponseEntity.ok(ApiResponse.success(message, result));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Vehicle not found", (String) result.get("message")));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Force delete failed", e.getMessage()));
         }
     }
 }

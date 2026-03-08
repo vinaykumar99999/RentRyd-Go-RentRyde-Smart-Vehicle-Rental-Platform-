@@ -101,6 +101,25 @@ CREATE TABLE IF NOT EXISTS audit_logs (
     INDEX idx_created_at (created_at)
 );
 
+-- Notifications Table
+CREATE TABLE IF NOT EXISTS notifications (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    title VARCHAR(255) NOT NULL,
+    message TEXT NOT NULL,
+    type ENUM('VEHICLE_DELETED', 'VEHICLE_MAINTENANCE', 'BOOKING_CANCELLED', 'BOOKING_CONFIRMED', 'REFUND_PROCESSED', 'SYSTEM') DEFAULT 'SYSTEM',
+    is_read BOOLEAN DEFAULT FALSE,
+    related_vehicle_id BIGINT,
+    related_booking_id BIGINT,
+    refund_amount DECIMAL(10, 2),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+    INDEX idx_user_id (user_id),
+    INDEX idx_is_read (is_read),
+    INDEX idx_type (type),
+    INDEX idx_created_at (created_at)
+);
+
 -- Insert Sample Vehicles
 INSERT INTO vehicles (name, model, vehicle_type, registration_number, daily_rate, status, fuel_type, transmission, capacity, mileage, image_url) VALUES
 ('Toyota Camry', '2023', 'Sedan', 'TC2023001', 50.00, 'AVAILABLE', 'Petrol', 'Automatic', 5, 15000, '/vehicles/toyota-camry.jpg'),

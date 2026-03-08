@@ -1,5 +1,5 @@
 import React, { useState, useEffect, useRef } from 'react';
-import api, { imageApi, vehicleApi } from '../services/api';
+import api, { imageApi, vehicleApi, notificationApi } from '../services/api';
 
 const AdminVehicles = () => {
   const [vehicles, setVehicles] = useState([]);
@@ -251,10 +251,16 @@ const AdminVehicles = () => {
         if (eligibility.pendingBookings > 0 || eligibility.confirmedBookings > 0 || eligibility.activeRentals > 0) {
           message += `- Cancel or wait for all bookings to complete\n`;
         }
-        message += `- Or set vehicle status to MAINTENANCE to prevent new bookings`;
+        message += '- Or set vehicle status to MAINTENANCE to prevent new bookings';
         
-        alert(message);
-        return;
+        const userChoice = window.confirm(message);
+        
+        if (!userChoice) {
+          return;
+        }
+        
+        // User chose to force delete
+        return handleForceDelete(id, vehicle, eligibility);
       }
     } catch (err) {
       console.error('Error checking deletion eligibility:', err);
@@ -275,6 +281,44 @@ const AdminVehicles = () => {
     } catch (err) {
       const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to delete vehicle';
       alert(errorMessage);
+    }
+  };
+
+  // Handle force delete - cancels bookings and processes refunds
+  const handleForceDelete = async (id, vehicle, eligibility) => {
+    const confirmMessage = '⚠️ FORCE DELETE WARNING\n\n' +
+      'You are about to permanently delete "' + vehicle.name + '".\n\n' +
+      'This will:\n' +
+      '• Cancel ' + (eligibility?.pendingBookings || 0) + ' pending booking(s)\n' +
+      '• Cancel ' + (eligibility?.confirmedBookings || 0) + ' confirmed booking(s)\n' +
+      '• Cancel ' + (eligibility?.activeRentals || 0) + ' active rental(s)\n' +
+      '• Process FULL REFUNDS for all paid bookings\n' +
+      '• Send notifications to affected customers\n\n' +
+      'This action CANNOT be undone!\n\n' +
+      'Type "DELETE" in the prompt below to confirm.';
+    
+    const userInput = window.prompt(confirmMessage);
+    
+    if (userInput !== 'DELETE') {
+      alert('Force delete cancelled. Vehicle was not deleted.');
+      return;
+    }
+    
+    try {
+      const response = await vehicleApi.forceDelete(id);
+      if (response.data.success) {
+        const result = response.data.data;
+        setVehicles(vehicles.filter(v => v.id !== id));
+        alert('✅ Vehicle deleted successfully!\n\n' +
+          '📋 Bookings cancelled: ' + result.cancelledBookings + '\n' +
+          '💰 Refunds processed: ' + result.refundedBookings + '\n\n' +
+          'Affected customers have been notified.');
+      } else {
+        alert(response.data.message || 'Failed to force delete vehicle');
+      }
+    } catch (err) {
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || 'Failed to force delete vehicle';
+      alert('Error: ' + errorMessage);
     }
   };
 

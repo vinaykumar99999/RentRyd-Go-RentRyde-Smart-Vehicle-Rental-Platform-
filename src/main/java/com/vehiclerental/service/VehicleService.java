@@ -5,6 +5,7 @@ import com.vehiclerental.dto.VehicleDeletionResponse;
 import com.vehiclerental.model.Vehicle;
 import com.vehiclerental.model.User;
 import com.vehiclerental.model.Booking;
+import com.vehiclerental.model.Notification;
 import com.vehiclerental.repository.VehicleRepository;
 import com.vehiclerental.repository.UserRepository;
 import com.vehiclerental.repository.BookingRepository;
@@ -26,6 +27,12 @@ public class VehicleService {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @Autowired
+    private NotificationService notificationService;
+
+    @Autowired
+    private PaymentService paymentService;
 
     public List<VehicleDTO> getAllVehicles() {
         return vehicleRepository.findAll().stream()
@@ -221,8 +228,151 @@ public class VehicleService {
         }
 
         Vehicle vehicle = vehicleOptional.get();
+        String oldStatus = vehicle.getStatus().toString();
         vehicle.setStatus(Vehicle.VehicleStatus.valueOf(status));
-        return convertToDTO(vehicleRepository.save(vehicle));
+        Vehicle savedVehicle = vehicleRepository.save(vehicle);
+        
+        // If status changed to MAINTENANCE, notify affected customers
+        if ("MAINTENANCE".equals(status) && !status.equals(oldStatus)) {
+            notifyAffectedCustomersForMaintenance(vehicle);
+        }
+        
+        return convertToDTO(savedVehicle);
+    }
+
+    /**
+     * Force delete a vehicle even with active bookings.
+     * This will cancel all pending/confirmed bookings and process refunds for paid bookings.
+     * @param id the vehicle ID to delete
+     * @return Map containing deletion result and affected bookings info
+     */
+    @SuppressWarnings("all")
+    @org.springframework.transaction.annotation.Transactional
+    public Map<String, Object> forceDeleteVehicle(@NonNull Long id) {
+        Map<String, Object> result = new HashMap<>();
+        
+        if (!vehicleRepository.existsById(id)) {
+            result.put("success", false);
+            result.put("message", "Vehicle not found");
+            return result;
+        }
+
+        Optional<Vehicle> vehicleOpt = vehicleRepository.findById(id);
+        if (vehicleOpt.isEmpty()) {
+            result.put("success", false);
+            result.put("message", "Vehicle not found");
+            return result;
+        }
+        
+        Vehicle vehicle = vehicleOpt.get();
+        String vehicleName = vehicle.getName();
+        
+        // Get all non-cancelled bookings for this vehicle
+        List<Booking> affectedBookings = bookingRepository.findNonCancelledBookingsByVehicleId(id);
+        int cancelledCount = 0;
+        int refundedCount = 0;
+        
+        for (Booking booking : affectedBookings) {
+            try {
+                // Cancel the booking
+                booking.setStatus(Booking.BookingStatus.CANCELLED);
+                booking.setUpdatedAt(LocalDateTime.now());
+                bookingRepository.save(booking);
+                cancelledCount++;
+                
+                // Check if there's a payment to refund
+                if (paymentService.hasRefundablePayment(booking.getId())) {
+                    try {
+                        paymentService.processRefund(booking.getId(), 
+                            "Vehicle " + vehicleName + " has been removed from the system");
+                        refundedCount++;
+                    } catch (Exception e) {
+                        System.err.println("Failed to refund booking " + booking.getId() + ": " + e.getMessage());
+                    }
+                }
+                
+                // Send notification to customer about booking cancellation
+                try {
+                    String notificationMessage = String.format(
+                        "Your booking (ID: %d) for vehicle '%s' (${%s} to ${%s}) has been cancelled because the vehicle has been removed from our fleet. ",
+                        booking.getId(),
+                        vehicleName,
+                        booking.getStartDate(),
+                        booking.getEndDate()
+                    );
+                    
+                    if (paymentService.hasRefundablePayment(booking.getId())) {
+                        notificationMessage += "A full refund has been processed to your account.";
+                    } else {
+                        notificationMessage += "Since no payment was made, no refund is required.";
+                    }
+                    
+                    notificationService.createNotificationWithDetails(
+                        booking.getUser().getId(),
+                        "Booking Cancelled - Vehicle Removed",
+                        notificationMessage,
+                        Notification.NotificationType.VEHICLE_DELETED,
+                        id,
+                        booking.getId(),
+                        paymentService.getRefundableAmount(booking.getId())
+                    );
+                } catch (Exception e) {
+                    System.err.println("Failed to send notification for booking " + booking.getId() + ": " + e.getMessage());
+                }
+                
+            } catch (Exception e) {
+                System.err.println("Failed to cancel booking " + booking.getId() + ": " + e.getMessage());
+            }
+        }
+        
+        // Delete the vehicle
+        vehicleRepository.deleteById(id);
+        
+        result.put("success", true);
+        result.put("message", "Vehicle deleted successfully");
+        result.put("vehicleName", vehicleName);
+        result.put("cancelledBookings", cancelledCount);
+        result.put("refundedBookings", refundedCount);
+        
+        return result;
+    }
+
+    /**
+     * Notify customers when vehicle status is changed to MAINTENANCE
+     */
+    @SuppressWarnings("all")
+    private void notifyAffectedCustomersForMaintenance(Vehicle vehicle) {
+        // Get all pending and confirmed bookings for this vehicle
+        List<Booking> affectedBookings = bookingRepository.findNonCancelledBookingsByVehicleId(vehicle.getId());
+        
+        for (Booking booking : affectedBookings) {
+            if (booking.getStatus() == Booking.BookingStatus.PENDING || 
+                booking.getStatus() == Booking.BookingStatus.CONFIRMED) {
+                
+                try {
+                    String notificationMessage = String.format(
+                        "Your booking (ID: %d) for vehicle '%s' (scheduled from %s to %s) may be affected. " +
+                        "The vehicle has been set to MAINTENANCE status. Please contact support for more information.",
+                        booking.getId(),
+                        vehicle.getName(),
+                        booking.getStartDate(),
+                        booking.getEndDate()
+                    );
+                    
+                    notificationService.createNotificationWithDetails(
+                        booking.getUser().getId(),
+                        "Vehicle Maintenance Update",
+                        notificationMessage,
+                        Notification.NotificationType.VEHICLE_MAINTENANCE,
+                        vehicle.getId(),
+                        booking.getId(),
+                        null
+                    );
+                } catch (Exception e) {
+                    System.err.println("Failed to send maintenance notification: " + e.getMessage());
+                }
+            }
+        }
     }
 
     private VehicleDTO convertToDTO(@NonNull Vehicle vehicle) {
