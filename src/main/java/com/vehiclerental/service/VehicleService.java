@@ -5,12 +5,15 @@ import com.vehiclerental.dto.VehicleDeletionResponse;
 import com.vehiclerental.model.Vehicle;
 import com.vehiclerental.model.User;
 import com.vehiclerental.model.Booking;
+import com.vehiclerental.model.Payment;
 import com.vehiclerental.model.Notification;
 import com.vehiclerental.repository.VehicleRepository;
 import com.vehiclerental.repository.UserRepository;
 import com.vehiclerental.repository.BookingRepository;
+import com.vehiclerental.repository.PaymentRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
 import java.time.LocalDateTime;
 import org.springframework.lang.NonNull;
@@ -27,6 +30,9 @@ public class VehicleService {
 
     @Autowired
     private BookingRepository bookingRepository;
+
+    @Autowired
+    private PaymentRepository paymentRepository;
 
     @Autowired
     private NotificationService notificationService;
@@ -204,6 +210,7 @@ public class VehicleService {
      * Returns true if deletion was successful.
      * Throws IllegalStateException with detailed message if deletion is not possible.
      */
+    @Transactional
     public boolean deleteVehicle(@NonNull Long id) {
         if (!vehicleRepository.existsById(id)) {
             return false;
@@ -215,7 +222,21 @@ public class VehicleService {
         if (!eligibility.isCanDelete()) {
             throw new IllegalStateException(eligibility.getMessage());
         }
-
+        
+        // Even when canDelete is true (all bookings completed), we need to
+        // delete related payments first (FK constraint), then bookings, then vehicle
+        List<Booking> allBookings = bookingRepository.findByVehicleId(id);
+        
+        // Delete payments for all bookings first (booking_id FK is NOT NULL in payments)
+        if (!allBookings.isEmpty()) {
+            List<Payment> payments = paymentRepository.findByBookingVehicleId(id);
+            if (!payments.isEmpty()) {
+                paymentRepository.deleteAll(payments);
+            }
+            // Now delete bookings
+            bookingRepository.deleteAll(allBookings);
+        }
+        
         vehicleRepository.deleteById(id);
         return true;
     }
