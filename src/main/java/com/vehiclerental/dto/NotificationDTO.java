@@ -20,5 +20,7 @@ public class NotificationDTO {
     private Long relatedVehicleId;
     private Long relatedBookingId;
     private BigDecimal refundAmount;
+    private String requestStatus;
+    private Long relatedUserId;
     private LocalDateTime createdAt;
 }

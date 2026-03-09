@@ -22,7 +22,8 @@ api.interceptors.request.use(
   (error) => Promise.reject(error)
 );
 
-// Handle responses
+// Handle responses - don't auto-logout on 401 for GET requests
+// Let individual pages handle auth errors gracefully
 api.interceptors.response.use(
   (response) => {
     console.log('[v0] Response received:', response.status, response.config.url);
@@ -31,22 +32,11 @@ api.interceptors.response.use(
   (error) => {
     console.error('[v0] API Error:', error.response?.status, error.config?.url, error.response?.data);
     
-    // Only redirect to login for 401 errors on non-modifying operations
-    // This prevents logout when delete/update operations fail
-    const isModifyingOperation = error.config?.method === 'delete' || 
-                                  error.config?.method === 'put' || 
-                                  error.config?.method === 'post';
-    
-    if (error.response?.status === 401 && !isModifyingOperation) {
-      const user = JSON.parse(localStorage.getItem('user') || '{}');
-      localStorage.removeItem('authToken');
-      localStorage.removeItem('user');
-      // Redirect based on user role
-      if (user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') {
-        window.location.href = '/admin-login';
-      } else {
-        window.location.href = '/login';
-      }
+    // For 401 errors, just reject the promise without auto-logout
+    // Let individual components/pages handle the auth error as needed
+    if (error.response?.status === 401) {
+      // Optionally notify about auth issues, but don't force logout
+      console.warn('[v0] Authentication issue detected - will be handled by the calling component');
     }
     return Promise.reject(error);
   }
@@ -116,6 +106,9 @@ export const notificationApi = {
   markAsRead: (notificationId) => api.put(`/api/notifications/${notificationId}/read`),
   markAllAsRead: () => api.put('/api/notifications/read-all'),
   deleteNotification: (notificationId) => api.delete(`/api/notifications/${notificationId}`),
+  requestAdminRole: (message) => api.post('/api/notifications/admin-request', { message }),
+  approveRequest: (notificationId) => api.post(`/api/notifications/${notificationId}/approve-request`),
+  declineRequest: (notificationId) => api.post(`/api/notifications/${notificationId}/decline-request`),
 };
 
 // Image Migration API methods

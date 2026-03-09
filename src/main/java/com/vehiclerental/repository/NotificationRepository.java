@@ -29,6 +29,13 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     // Find notifications related to a specific booking
     List<Notification> findByRelatedBookingIdOrderByCreatedAtDesc(Long bookingId);
     
+    // Find admin request notifications (for superadmin)
+    List<Notification> findByTypeAndRequestStatusOrderByCreatedAtDesc(
+        Notification.NotificationType type, Notification.RequestStatus requestStatus);
+
+    // Find pending admin request notifications
+    List<Notification> findByTypeAndRequestStatus(Notification.NotificationType type, Notification.RequestStatus requestStatus);
+    
     // Mark all notifications as read for a user
     @Modifying
     @Query("UPDATE Notification n SET n.isRead = true WHERE n.user.id = :userId AND n.isRead = false")

@@ -141,6 +141,13 @@ public class NotificationService {
         return notificationRepository.findById(notificationId).map(this::convertToDTO);
     }
     
+    /**
+     * Get user by email
+     */
+    public Optional<User> getUserByEmail(@NonNull String email) {
+        return userRepository.findByEmail(email);
+    }
+    
     private NotificationDTO convertToDTO(@NonNull Notification notification) {
         return new NotificationDTO(
                 notification.getId(),
@@ -153,7 +160,61 @@ public class NotificationService {
                 notification.getRelatedVehicleId(),
                 notification.getRelatedBookingId(),
                 notification.getRefundAmount(),
+                notification.getRequestStatus() != null ? notification.getRequestStatus().name() : null,
+                notification.getRelatedUserId(),
                 notification.getCreatedAt()
         );
+    }
+    
+    /**
+     * Create an admin request notification
+     */
+    @Transactional
+    public NotificationDTO createAdminRequestNotification(@NonNull Long userId, @NonNull String title,
+                                                         @NonNull String message, Long relatedUserId) {
+        Optional<User> userOptional = userRepository.findById(userId);
+        if (userOptional.isEmpty()) {
+            throw new IllegalArgumentException("User not found with id: " + userId);
+        }
+        
+        Notification notification = new Notification();
+        notification.setUser(userOptional.get());
+        notification.setTitle(title);
+        notification.setMessage(message);
+        notification.setType(Notification.NotificationType.ADMIN_REQUEST);
+        notification.setIsRead(false);
+        notification.setRequestStatus(Notification.RequestStatus.PENDING);
+        
+        Notification saved = notificationRepository.save(notification);
+        return convertToDTO(saved);
+    }
+    
+    /**
+     * Update admin request status (approve/decline)
+     */
+    @Transactional
+    public NotificationDTO updateAdminRequestStatus(@NonNull Long notificationId, @NonNull Notification.RequestStatus status) {
+        Optional<Notification> notificationOptional = notificationRepository.findById(notificationId);
+        if (notificationOptional.isEmpty()) {
+            return null;
+        }
+        
+        Notification notification = notificationOptional.get();
+        notification.setRequestStatus(status);
+        
+        // Update notification type based on status
+        if (status == Notification.RequestStatus.APPROVED) {
+            notification.setType(Notification.NotificationType.ADMIN_REQUEST_APPROVED);
+        } else if (status == Notification.RequestStatus.DECLINED) {
+            notification.setType(Notification.NotificationType.ADMIN_REQUEST_DECLINED);
+        }
+        
+        Notification saved = notificationRepository.save(notification);
+        return convertToDTO(saved);
+    }
+    
+    // Getter for NotificationRepository (needed by AdminService)
+    public NotificationRepository getNotificationRepository() {
+        return notificationRepository;
     }
 }

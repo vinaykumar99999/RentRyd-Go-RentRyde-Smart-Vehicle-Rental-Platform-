@@ -3,6 +3,7 @@ package com.vehiclerental.service;
 import com.vehiclerental.dto.BookingDTO;
 import com.vehiclerental.dto.PaymentDTO;
 import com.vehiclerental.model.Booking;
+import com.vehiclerental.model.Notification;
 import com.vehiclerental.model.Payment;
 import com.vehiclerental.model.User;
 import com.vehiclerental.repository.BookingRepository;
@@ -37,6 +38,9 @@ public class AdminService {
     @Autowired
     private BookingService bookingService;
 
+    @Autowired
+    private NotificationService notificationService;
+
     public Map<String, Object> getDashboardStats() {
         Map<String, Object> stats = new HashMap<>();
         stats.put("totalUsers", userRepository.count());
@@ -68,8 +72,33 @@ public class AdminService {
         try {
             Booking.BookingStatus newStatus = Booking.BookingStatus.valueOf(status.toUpperCase());
             Booking booking = bookingOptional.get();
+            Booking.BookingStatus oldStatus = booking.getStatus();
             booking.setStatus(newStatus);
             Booking savedBooking = bookingRepository.save(booking);
+            
+            // Send notification to customer about status change
+            try {
+                String title = "Booking Status Updated";
+                String message = String.format(
+                    "Your booking for %s (ID: %d) status has been changed from %s to %s.",
+                    booking.getVehicle().getName(),
+                    booking.getId(),
+                    oldStatus.toString(),
+                    newStatus.toString()
+                );
+                notificationService.createNotificationWithDetails(
+                    booking.getUser().getId(),
+                    title,
+                    message,
+                    Notification.NotificationType.BOOKING_STATUS_CHANGED,
+                    booking.getVehicle().getId(),
+                    booking.getId(),
+                    null
+                );
+            } catch (Exception e) {
+                System.err.println("Failed to send booking status update notification: " + e.getMessage());
+            }
+            
             return bookingService.convertToDTO(savedBooking);
         } catch (IllegalArgumentException e) {
             return null;
@@ -250,5 +279,171 @@ public class AdminService {
                 .map(bookingService::convertToDTO)
                 .filter(Objects::nonNull)
                 .collect(Collectors.toList());
+    }
+    
+    /**
+     * Send admin request to superadmin
+     * Creates a notification for the superadmin
+     */
+    public Notification sendAdminRequest(@NonNull Long userId, String requestMessage) {
+        Optional<User> userOptional = userRepository.findById(userId);
+        if (userOptional.isEmpty()) {
+            return null;
+        }
+        
+        User user = userOptional.get();
+        
+        // Check if user is already an admin
+        if (user.getRole() == User.UserRole.ADMIN || user.getRole() == User.UserRole.SUPER_ADMIN) {
+            return null;
+        }
+        
+        // Find superadmin
+        List<User> superAdmins = userRepository.findByRole(User.UserRole.SUPER_ADMIN);
+        if (superAdmins.isEmpty()) {
+            return null;
+        }
+        
+        User superAdmin = superAdmins.get(0);
+        
+        // Create notification for superadmin
+        String title = "Admin Request";
+        String message = String.format("User %s (%s) has requested to become an admin. Message: %s",
+            user.getEmail(), user.getEmail(), requestMessage != null ? requestMessage : "No message");
+        
+        try {
+            Notification notification = new Notification();
+            notification.setUser(superAdmin);
+            notification.setTitle(title);
+            notification.setMessage(message);
+            notification.setType(Notification.NotificationType.ADMIN_REQUEST);
+            notification.setIsRead(false);
+            notification.setRequestStatus(Notification.RequestStatus.PENDING);
+            // Store the requesting user's ID for reliable lookup
+            notification.setRelatedUserId(userId);
+            
+            return notificationService.getNotificationRepository().save(notification);
+        } catch (Exception e) {
+            System.err.println("Failed to create admin request notification: " + e.getMessage());
+            return null;
+        }
+    }
+    
+    /**
+     * Approve admin request - promotes user to admin and notifies them
+     */
+    public boolean approveAdminRequest(@NonNull Long notificationId) {
+        try {
+            // Get the notification to find the requesting user
+            Optional<com.vehiclerental.model.Notification> notifOpt = 
+                notificationService.getNotificationRepository().findById(notificationId);
+            
+            if (notifOpt.isEmpty()) {
+                return false;
+            }
+            
+            com.vehiclerental.model.Notification notification = notifOpt.get();
+            
+            // Use relatedUserId for reliable user lookup
+            Long requestingUserId = notification.getRelatedUserId();
+            
+            if (requestingUserId == null) {
+                return false;
+            }
+            
+            Optional<User> userOptional = userRepository.findById(requestingUserId);
+            if (userOptional.isEmpty()) {
+                return false;
+            }
+            
+            User user = userOptional.get();
+            
+            // Update user role to ADMIN
+            user.setRole(User.UserRole.ADMIN);
+            userRepository.save(user);
+            
+            // Update notification status
+            notification.setRequestStatus(Notification.RequestStatus.APPROVED);
+            notification.setType(Notification.NotificationType.ADMIN_REQUEST_APPROVED);
+            notification.setTitle("Admin Request Approved");
+            notification.setMessage("Your request to become an admin has been approved!");
+            notificationService.getNotificationRepository().save(notification);
+            
+            return true;
+        } catch (Exception e) {
+            System.err.println("Failed to approve admin request: " + e.getMessage());
+            return false;
+        }
+    }
+    
+    /**
+     * Decline admin request and notify the user
+     */
+    public boolean declineAdminRequest(@NonNull Long notificationId) {
+        try {
+            Optional<com.vehiclerental.model.Notification> notifOpt = 
+                notificationService.getNotificationRepository().findById(notificationId);
+            
+            if (notifOpt.isEmpty()) {
+                return false;
+            }
+            
+            com.vehiclerental.model.Notification notification = notifOpt.get();
+            
+            // Use relatedUserId for reliable user lookup
+            Long requestingUserId = notification.getRelatedUserId();
+            String userEmail = null;
+            
+            if (requestingUserId != null) {
+                Optional<User> userOptional = userRepository.findById(requestingUserId);
+                if (userOptional.isPresent()) {
+                    User user = userOptional.get();
+                    userEmail = user.getEmail();
+                    
+                    // Create a new notification for the user
+                    notificationService.createNotification(
+                        user.getId(),
+                        "Admin Request Declined",
+                        "Your request to become an admin has been declined. Please contact support for more information.",
+                        Notification.NotificationType.ADMIN_REQUEST_DECLINED
+                    );
+                }
+            }
+            
+            // Update original notification
+            notification.setRequestStatus(Notification.RequestStatus.DECLINED);
+            notification.setType(Notification.NotificationType.ADMIN_REQUEST_DECLINED);
+            notification.setTitle("Admin Request Declined");
+            notification.setMessage("You have declined the admin request" + (userEmail != null ? " from " + userEmail : ""));
+            notificationService.getNotificationRepository().save(notification);
+            
+            return true;
+        } catch (Exception e) {
+            System.err.println("Failed to decline admin request: " + e.getMessage());
+            return false;
+        }
+    }
+    
+    // Kept for backward compatibility but no longer used internally
+    private String extractEmailFromMessage(String message) {
+        if (message == null) return null;
+        // Extract email from message like "User email (email) has requested..."
+        if (message.contains("(") && message.contains(")")) {
+            int start = message.indexOf('(');
+            int end = message.indexOf(')');
+            if (start < end) {
+                return message.substring(start + 1, end);
+            }
+        }
+        // Try to find email pattern
+        if (message.contains("@")) {
+            int atIndex = message.indexOf('@');
+            int start = message.lastIndexOf(' ', atIndex);
+            int end = message.indexOf(' ', atIndex);
+            if (start >= 0 && end > atIndex) {
+                return message.substring(start + 1, end);
+            }
+        }
+        return null;
     }
 }

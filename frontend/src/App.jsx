@@ -18,6 +18,7 @@ import BookingPayment from './pages/BookingPayment';
 import Invoice from './pages/Invoice';
 import AdminDashboard from './pages/AdminDashboard';
 import AdminVehicles from './pages/AdminVehicles';
+import Notifications from './pages/Notifications';
 import Test from './pages/Test';
 
 function App() {
@@ -104,6 +105,16 @@ function App() {
               element={
                 <ProtectedRoute requiredRole={['ADMIN', 'SUPER_ADMIN']}>
                   <AdminVehicles />
+                </ProtectedRoute>
+              }
+            />
+
+            {/* Protected Routes - All authenticated users */}
+            <Route
+              path="/notifications"
+              element={
+                <ProtectedRoute>
+                  <Notifications />
                 </ProtectedRoute>
               }
             />

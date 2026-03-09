@@ -2,6 +2,7 @@ package com.vehiclerental.service;
 
 import com.vehiclerental.dto.BookingDTO;
 import com.vehiclerental.model.Booking;
+import com.vehiclerental.model.Notification;
 import com.vehiclerental.model.User;
 import com.vehiclerental.model.Vehicle;
 import com.vehiclerental.repository.BookingRepository;
@@ -28,6 +29,9 @@ public class BookingService {
 
     @Autowired
     private VehicleRepository vehicleRepository;
+    
+    @Autowired
+    private NotificationService notificationService;
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.18");
 
@@ -145,9 +149,41 @@ public class BookingService {
         if (booking.getStatus() != Booking.BookingStatus.PENDING) {
             return null;
         }
+        
+        // Validate booking has required relationships
+        if (booking.getVehicle() == null || booking.getUser() == null) {
+            return null;
+        }
 
         booking.setStatus(Booking.BookingStatus.CONFIRMED);
         Booking updatedBooking = bookingRepository.save(booking);
+        
+        // Send notification to customer
+        try {
+            String vehicleName = booking.getVehicle().getName();
+            Long vehicleId = booking.getVehicle().getId();
+            Long userId = booking.getUser().getId();
+            String message = String.format(
+                "Your booking for %s (ID: %d) from %s to %s has been approved! Total amount: ₹%.2f. Please proceed with payment.",
+                vehicleName != null ? vehicleName : "Vehicle",
+                booking.getId(),
+                booking.getStartDate(),
+                booking.getEndDate(),
+                booking.getTotalAmount() != null ? booking.getTotalAmount() : java.math.BigDecimal.ZERO
+            );
+            notificationService.createNotificationWithDetails(
+                userId,
+                "Booking Approved",
+                message,
+                Notification.NotificationType.BOOKING_STATUS_CHANGED,
+                vehicleId,
+                booking.getId(),
+                null
+            );
+        } catch (Exception e) {
+            System.err.println("Failed to send booking approval notification: " + e.getMessage());
+        }
+        
         return convertToDTO(updatedBooking);
     }
 
@@ -162,9 +198,40 @@ public class BookingService {
         if (booking.getStatus() != Booking.BookingStatus.PENDING) {
             return null;
         }
+        
+        // Validate booking has required relationships
+        if (booking.getVehicle() == null || booking.getUser() == null) {
+            return null;
+        }
 
         booking.setStatus(Booking.BookingStatus.CANCELLED);
         Booking updatedBooking = bookingRepository.save(booking);
+        
+        // Send notification to customer
+        try {
+            String vehicleName = booking.getVehicle().getName();
+            Long vehicleId = booking.getVehicle().getId();
+            Long userId = booking.getUser().getId();
+            String message = String.format(
+                "Your booking for %s (ID: %d) from %s to %s has been declined. Please contact support for more information.",
+                vehicleName != null ? vehicleName : "Vehicle",
+                booking.getId(),
+                booking.getStartDate(),
+                booking.getEndDate()
+            );
+            notificationService.createNotificationWithDetails(
+                userId,
+                "Booking Declined",
+                message,
+                Notification.NotificationType.BOOKING_STATUS_CHANGED,
+                vehicleId,
+                booking.getId(),
+                null
+            );
+        } catch (Exception e) {
+            System.err.println("Failed to send booking decline notification: " + e.getMessage());
+        }
+        
         return convertToDTO(updatedBooking);
     }
 

@@ -45,6 +45,7 @@ const Navbar = () => {
                 {user?.role === 'CUSTOMER' && (
                   <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 )}
+                <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
                 <span className="text-blue-200">{user?.email}</span>
                 <button
                   onClick={handleLogout}
@@ -87,6 +88,7 @@ const Navbar = () => {
                 {user?.role === 'CUSTOMER' && (
                   <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 )}
+                <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
                 <button
                   onClick={handleLogout}
                   className="bg-red-600 px-4 py-2 rounded hover:bg-red-700 text-left"
