@@ -2,6 +2,22 @@
 @tailwind components;
 @tailwind utilities;
 
+/* Color-changing animation for text - gradient left to right */
+@keyframes gradientShift {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
+}
+
+.animate-text-color {
+  background: linear-gradient(90deg, #ffffff, #60a5fa, #f472b6, #a78bfa, #ffffff);
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  animation: gradientShift 3s linear infinite;
+}
+
 * {
   margin: 0;
   padding: 0;
