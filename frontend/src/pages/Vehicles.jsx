@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
 import { Link } from 'react-router-dom';
 import api from '../services/api';
+import authService from '../services/auth';
+import { notificationApi } from '../services/api';
 
 const Vehicles = () => {
   const [vehicles, setVehicles] = useState([]);
@@ -11,6 +13,17 @@ const Vehicles = () => {
   const [startDate, setStartDate] = useState('');
   const [endDate, setEndDate] = useState('');
   const [showAvailableOnly, setShowAvailableOnly] = useState(false);
+  
+  // Admin request modal states
+  const [showRequestModal, setShowRequestModal] = useState(false);
+  const [requestMessage, setRequestMessage] = useState('');
+  const [requestLoading, setRequestLoading] = useState(false);
+  const [requestError, setRequestError] = useState('');
+  const [requestSuccess, setRequestSuccess] = useState(false);
+  
+  // Get user info
+  const user = authService.getUser();
+  const isCustomer = user?.role === 'CUSTOMER';
 
   useEffect(() => {
     fetchVehicles();
@@ -47,6 +60,35 @@ const Vehicles = () => {
     setEndDate('');
     setShowAvailableOnly(false);
     fetchVehicles();
+  };
+
+  const handleRequestAdmin = async (e) => {
+    e.preventDefault();
+    setRequestLoading(true);
+    setRequestError('');
+    setRequestSuccess(false);
+    
+    try {
+      console.log('Sending admin request with message:', requestMessage);
+      const response = await notificationApi.requestAdminRole(requestMessage);
+      console.log('Admin request response:', response);
+      if (response.data && response.data.success) {
+        setRequestSuccess(true);
+        setRequestMessage('');
+        setTimeout(() => {
+          setShowRequestModal(false);
+          setRequestSuccess(false);
+        }, 2000);
+      } else {
+        setRequestError(response.data?.message || 'Failed to send request');
+      }
+    } catch (err) {
+      console.error('Admin request error:', err);
+      const errorMsg = err.response?.data?.message || err.response?.data?.error || err.message || 'Failed to send admin request';
+      setRequestError(errorMsg);
+    } finally {
+      setRequestLoading(false);
+    }
   };
 
   const filteredVehicles = filter
@@ -95,12 +137,25 @@ const Vehicles = () => {
       {/* Header */}
       <div className="bg-gradient-to-r from-blue-600 to-indigo-600 py-16">
         <div className="max-w-7xl mx-auto px-4">
-          <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
-            Our Fleet
-          </h1>
-          <p className="text-blue-100 text-xl max-w-2xl">
-            Choose from our wide selection of well-maintained vehicles for your perfect journey
-          </p>
+          <div className="flex justify-between items-start">
+            <div>
+              <h1 className="text-4xl md:text-5xl font-bold text-white mb-4">
+                Our Fleet
+              </h1>
+              <p className="text-blue-100 text-xl max-w-2xl">
+                Choose from our wide selection of well-maintained vehicles for your perfect journey
+              </p>
+            </div>
+            {/* Admin Request Button - Only for Customers */}
+            {isCustomer && (
+              <button
+                onClick={() => setShowRequestModal(true)}
+                className="bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg font-medium shadow-lg transition-colors"
+              >
+                Request Admin
+              </button>
+            )}
+          </div>
         </div>
       </div>
 
@@ -305,6 +360,66 @@ const Vehicles = () => {
           </div>
         )}
       </div>
+
+      {/* Admin Request Modal */}
+      {showRequestModal && (
+        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50">
+          <div className="bg-white rounded-lg p-6 w-full max-w-md mx-4 text-gray-800">
+            <h2 className="text-xl font-bold mb-4">Request Admin Access</h2>
+            <p className="text-gray-600 mb-4">
+              Submit a request to become an administrator. The superadmin will review your request and respond.
+            </p>
+            
+            {requestSuccess ? (
+              <div className="bg-green-100 border border-green-400 text-green-700 px-4 py-3 rounded mb-4">
+                Request submitted successfully! The superadmin will review your request.
+              </div>
+            ) : (
+              <form onSubmit={handleRequestAdmin}>
+                <div className="mb-4">
+                  <label className="block text-sm font-medium mb-2">
+                    Reason for request (optional)
+                  </label>
+                  <textarea
+                    value={requestMessage}
+                    onChange={(e) => setRequestMessage(e.target.value)}
+                    className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500"
+                    rows="3"
+                    placeholder="Explain why you need admin access..."
+                  />
+                </div>
+                
+                {requestError && (
+                  <div className="bg-red-100 border border-red-400 text-red-700 px-4 py-3 rounded mb-4">
+                    {requestError}
+                  </div>
+                )}
+                
+                <div className="flex gap-3 justify-end">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setShowRequestModal(false);
+                      setRequestMessage('');
+                      setRequestError('');
+                    }}
+                    className="px-4 py-2 border border-gray-300 rounded hover:bg-gray-100"
+                  >
+                    Cancel
+                  </button>
+                  <button
+                    type="submit"
+                    disabled={requestLoading}
+                    className="px-4 py-2 bg-purple-600 text-white rounded hover:bg-purple-700 disabled:opacity-50"
+                  >
+                    {requestLoading ? 'Sending...' : 'Submit Request'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </div>
+        </div>
+      )}
     </div>
   );
 };

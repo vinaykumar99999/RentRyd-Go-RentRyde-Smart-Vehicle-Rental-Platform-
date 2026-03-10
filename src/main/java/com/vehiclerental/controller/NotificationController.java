@@ -4,6 +4,7 @@ import com.vehiclerental.dto.ApiResponse;
 import com.vehiclerental.dto.NotificationDTO;
 import com.vehiclerental.model.Notification;
 import com.vehiclerental.model.User;
+import com.vehiclerental.repository.UserRepository;
 import com.vehiclerental.service.AdminService;
 import com.vehiclerental.service.NotificationService;
 import org.springframework.beans.factory.annotation.Autowired;
@@ -25,6 +26,9 @@ public class NotificationController {
     
     @Autowired
     private AdminService adminService;
+    
+    @Autowired
+    private UserRepository userRepository;
     
     /**
      * Get all notifications for the authenticated user
@@ -202,33 +206,52 @@ public class NotificationController {
      * Request to become an admin (customer sends request to superadmin)
      */
     @PostMapping("/admin-request")
-    @PreAuthorize("hasRole('CUSTOMER')")
     @SuppressWarnings("all")
     public ResponseEntity<ApiResponse<NotificationDTO>> requestAdminRole(@AuthenticationPrincipal String email,
                                                                         @RequestBody Map<String, String> request) {
+        System.out.println("[DEBUG] Admin request received from: " + email);
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated. Please login first."));
         }
         
         var userOpt = notificationService.getUserByEmail(email);
         if (userOpt.isEmpty()) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
-                    .body(ApiResponse.error("Unauthorized", "User not found"));
+                    .body(ApiResponse.error("Unauthorized", "User not found in database"));
         }
         
         User user = userOpt.get();
+        System.out.println("[DEBUG] User found: " + user.getEmail() + ", role: " + user.getRole());
+        
+        // Check if user is already an admin
+        if (user.getRole() == User.UserRole.ADMIN || user.getRole() == User.UserRole.SUPER_ADMIN) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Request failed", "You are already an admin or superadmin"));
+        }
+        
+        // Check if there's a superadmin to send the request to
+        List<User> superAdmins = userRepository.findByRole(User.UserRole.SUPER_ADMIN);
+        if (superAdmins.isEmpty()) {
+            return ResponseEntity.badRequest()
+                    .body(ApiResponse.error("Request failed", "No superadmin exists in the system. Please contact support."));
+        }
+        
         String message = request.get("message");
         
         try {
             Notification notification = adminService.sendAdminRequest(user.getId(), message);
+            System.out.println("[DEBUG] Notification created: " + (notification != null ? notification.getId() : "null"));
             if (notification == null) {
+                // This shouldn't happen now since we check above
                 return ResponseEntity.badRequest()
-                        .body(ApiResponse.error("Request failed", "Could not send admin request. You may already be an admin or no superadmin exists."));
+                        .body(ApiResponse.error("Request failed", "Could not send admin request. Please try again."));
             }
-            return ResponseEntity.ok(ApiResponse.success("Admin request sent successfully", 
+            return ResponseEntity.ok(ApiResponse.success("Admin request sent successfully! The superadmin will review your request.", 
                 notificationService.getNotificationById(notification.getId()).orElse(null)));
         } catch (Exception e) {
+            System.err.println("[ERROR] Failed to send admin request: " + e.getMessage());
+            e.printStackTrace();
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Error", "Failed to send admin request: " + e.getMessage()));
         }

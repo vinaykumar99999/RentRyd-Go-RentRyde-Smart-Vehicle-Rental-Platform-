@@ -27,7 +27,7 @@ public class Notification {
     private String message;
 
     @Enumerated(EnumType.STRING)
-    @Column(columnDefinition = "ENUM('VEHICLE_DELETED', 'VEHICLE_MAINTENANCE', 'BOOKING_CANCELLED', 'BOOKING_CONFIRMED', 'BOOKING_STATUS_CHANGED', 'REFUND_PROCESSED', 'ADMIN_REQUEST', 'ADMIN_REQUEST_APPROVED', 'ADMIN_REQUEST_DECLINED', 'SYSTEM') DEFAULT 'SYSTEM'")
+    @Column(name = "type", length = 50)
     private NotificationType type = NotificationType.SYSTEM;
 
     @Column(name = "is_read", nullable = false)
@@ -46,7 +46,7 @@ public class Notification {
     private Long relatedUserId;
 
     @Enumerated(EnumType.STRING)
-    @Column(name = "request_status", columnDefinition = "ENUM('PENDING', 'APPROVED', 'DECLINED')")
+    @Column(name = "request_status", length = 20)
     private RequestStatus requestStatus;
 
     @Column(name = "created_at", nullable = false, updatable = false)

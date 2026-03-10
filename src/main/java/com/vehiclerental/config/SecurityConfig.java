@@ -47,6 +47,8 @@ public class SecurityConfig {
             .authorizeHttpRequests(authz -> authz
                 .requestMatchers("/auth/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/vehicles/**").permitAll()
+                // Temporarily allow admin-request endpoint for testing
+                .requestMatchers("/api/notifications/admin-request").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/vehicles/{id}/status").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.POST, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
@@ -57,6 +59,7 @@ public class SecurityConfig {
                 .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/bookings/**").authenticated()
                 .requestMatchers("/payments/**").authenticated()
+                .requestMatchers("/api/notifications/**").authenticated()
                 .anyRequest().authenticated()
             )
             .addFilterBefore(jwtAuthFilter, UsernamePasswordAuthenticationFilter.class);

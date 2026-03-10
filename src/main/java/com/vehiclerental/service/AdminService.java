@@ -286,25 +286,32 @@ public class AdminService {
      * Creates a notification for the superadmin
      */
     public Notification sendAdminRequest(@NonNull Long userId, String requestMessage) {
+        System.out.println("[DEBUG] sendAdminRequest called for userId: " + userId + ", message: " + requestMessage);
         Optional<User> userOptional = userRepository.findById(userId);
         if (userOptional.isEmpty()) {
+            System.out.println("[DEBUG] User not found");
             return null;
         }
         
         User user = userOptional.get();
+        System.out.println("[DEBUG] User found: " + user.getEmail() + ", role: " + user.getRole());
         
         // Check if user is already an admin
         if (user.getRole() == User.UserRole.ADMIN || user.getRole() == User.UserRole.SUPER_ADMIN) {
+            System.out.println("[DEBUG] User is already admin");
             return null;
         }
         
         // Find superadmin
         List<User> superAdmins = userRepository.findByRole(User.UserRole.SUPER_ADMIN);
+        System.out.println("[DEBUG] Found " + superAdmins.size() + " superadmins");
         if (superAdmins.isEmpty()) {
+            System.out.println("[DEBUG] No superadmin found!");
             return null;
         }
         
         User superAdmin = superAdmins.get(0);
+        System.out.println("[DEBUG] Superadmin: " + superAdmin.getEmail());
         
         // Create notification for superadmin
         String title = "Admin Request";
@@ -322,9 +329,12 @@ public class AdminService {
             // Store the requesting user's ID for reliable lookup
             notification.setRelatedUserId(userId);
             
-            return notificationService.getNotificationRepository().save(notification);
+            Notification saved = notificationService.getNotificationRepository().save(notification);
+            System.out.println("[DEBUG] Notification saved with id: " + saved.getId());
+            return saved;
         } catch (Exception e) {
-            System.err.println("Failed to create admin request notification: " + e.getMessage());
+            System.err.println("[ERROR] Failed to create admin request notification: " + e.getMessage());
+            e.printStackTrace();
             return null;
         }
     }
@@ -362,16 +372,28 @@ public class AdminService {
             user.setRole(User.UserRole.ADMIN);
             userRepository.save(user);
             
-            // Update notification status
+            // Update notification status (for superadmin)
             notification.setRequestStatus(Notification.RequestStatus.APPROVED);
             notification.setType(Notification.NotificationType.ADMIN_REQUEST_APPROVED);
             notification.setTitle("Admin Request Approved");
-            notification.setMessage("Your request to become an admin has been approved!");
+            notification.setMessage("You have approved the admin request from " + user.getEmail());
             notificationService.getNotificationRepository().save(notification);
+            
+            // Create a NEW notification for the customer who requested
+            notificationService.createNotificationWithDetails(
+                requestingUserId,
+                "Admin Request Approved",
+                "Your request to become an admin has been approved! You now have admin privileges.",
+                Notification.NotificationType.ADMIN_REQUEST_APPROVED,
+                null,
+                null,
+                null
+            );
             
             return true;
         } catch (Exception e) {
             System.err.println("Failed to approve admin request: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
@@ -392,34 +414,31 @@ public class AdminService {
             
             // Use relatedUserId for reliable user lookup
             Long requestingUserId = notification.getRelatedUserId();
-            String userEmail = null;
-            
-            if (requestingUserId != null) {
-                Optional<User> userOptional = userRepository.findById(requestingUserId);
-                if (userOptional.isPresent()) {
-                    User user = userOptional.get();
-                    userEmail = user.getEmail();
-                    
-                    // Create a new notification for the user
-                    notificationService.createNotification(
-                        user.getId(),
-                        "Admin Request Declined",
-                        "Your request to become an admin has been declined. Please contact support for more information.",
-                        Notification.NotificationType.ADMIN_REQUEST_DECLINED
-                    );
-                }
-            }
             
             // Update original notification
             notification.setRequestStatus(Notification.RequestStatus.DECLINED);
             notification.setType(Notification.NotificationType.ADMIN_REQUEST_DECLINED);
             notification.setTitle("Admin Request Declined");
-            notification.setMessage("You have declined the admin request" + (userEmail != null ? " from " + userEmail : ""));
+            notification.setMessage("You have declined the admin request");
             notificationService.getNotificationRepository().save(notification);
+            
+            // Create a NEW notification for the customer who requested
+            if (requestingUserId != null) {
+                notificationService.createNotificationWithDetails(
+                    requestingUserId,
+                    "Admin Request Declined",
+                    "Your request to become an admin has been declined. Please contact support for more information.",
+                    Notification.NotificationType.ADMIN_REQUEST_DECLINED,
+                    null,
+                    null,
+                    null
+                );
+            }
             
             return true;
         } catch (Exception e) {
             System.err.println("Failed to decline admin request: " + e.getMessage());
+            e.printStackTrace();
             return false;
         }
     }
