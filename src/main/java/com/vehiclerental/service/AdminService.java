@@ -56,7 +56,9 @@ public class AdminService {
         Booking booking = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
         
-        if (booking.getVehicle() == null || booking.getVehicle().getOwner() == null || 
+        // If vehicle has no owner, allow access (for backwards compatibility with legacy data)
+        // If vehicle has owner, check if it matches the admin
+        if (booking.getVehicle() != null && booking.getVehicle().getOwner() != null && 
             !booking.getVehicle().getOwner().getId().equals(adminId)) {
             throw new AccessDeniedException("Access denied: You do not own the vehicle for this booking");
         }

@@ -55,7 +55,9 @@ public class VehicleService {
         Vehicle vehicle = vehicleRepository.findById(vehicleId)
             .orElseThrow(() -> new IllegalArgumentException("Vehicle not found"));
         
-        if (vehicle.getOwner() == null || !vehicle.getOwner().getId().equals(adminId)) {
+        // If vehicle has no owner, allow access (for backwards compatibility with legacy data)
+        // If vehicle has owner, check if it matches the admin
+        if (vehicle.getOwner() != null && !vehicle.getOwner().getId().equals(adminId)) {
             throw new AccessDeniedException("Access denied: You do not own this vehicle");
         }
     }
@@ -65,9 +67,15 @@ public class VehicleService {
      * @return true if vehicle belongs to admin, false otherwise
      */
     public boolean isVehicleOwner(@NonNull Long vehicleId, @NonNull Long adminId) {
-        return vehicleRepository.findById(vehicleId)
-            .map(vehicle -> vehicle.getOwner() != null && vehicle.getOwner().getId().equals(adminId))
-            .orElse(false);
+        Optional<Vehicle> vehicle = vehicleRepository.findById(vehicleId);
+        if (vehicle.isEmpty()) {
+            return false;
+        }
+        // If vehicle has no owner, return true (for backwards compatibility)
+        if (vehicle.get().getOwner() == null) {
+            return true;
+        }
+        return vehicle.get().getOwner().getId().equals(adminId);
     }
 
     public List<VehicleDTO> getAllVehicles() {
@@ -374,6 +382,25 @@ public class VehicleService {
             } catch (Exception e) {
                 System.err.println("Failed to cancel booking " + booking.getId() + ": " + e.getMessage());
             }
+        }
+        
+        // Delete payments and bookings before deleting vehicle (foreign key constraint)
+        try {
+            // Get all bookings for this vehicle
+            List<Booking> allBookings = bookingRepository.findByVehicleId(id);
+            
+            // Delete payments for all bookings first
+            List<Payment> payments = paymentRepository.findByBookingVehicleId(id);
+            if (!payments.isEmpty()) {
+                paymentRepository.deleteAll(payments);
+            }
+            
+            // Then delete all bookings
+            if (!allBookings.isEmpty()) {
+                bookingRepository.deleteAll(allBookings);
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to delete bookings/payments: " + e.getMessage());
         }
         
         // Delete the vehicle

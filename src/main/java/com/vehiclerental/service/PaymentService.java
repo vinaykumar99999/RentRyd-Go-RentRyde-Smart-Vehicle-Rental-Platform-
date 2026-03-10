@@ -46,8 +46,10 @@ public class PaymentService {
         Payment payment = paymentRepository.findById(paymentId)
             .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
         
-        if (payment.getBooking() == null || payment.getBooking().getVehicle() == null || 
-            payment.getBooking().getVehicle().getOwner() == null || 
+        // If vehicle has no owner, allow access (for backwards compatibility with legacy data)
+        // If vehicle has owner, check if it matches the admin
+        if (payment.getBooking() != null && payment.getBooking().getVehicle() != null && 
+            payment.getBooking().getVehicle().getOwner() != null && 
             !payment.getBooking().getVehicle().getOwner().getId().equals(adminId)) {
             throw new AccessDeniedException("Access denied: You do not own the vehicle for this payment");
         }
@@ -61,8 +63,10 @@ public class PaymentService {
         Payment payment = paymentRepository.findByBookingId(bookingId)
             .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
         
-        if (payment.getBooking() == null || payment.getBooking().getVehicle() == null || 
-            payment.getBooking().getVehicle().getOwner() == null || 
+        // If vehicle has no owner, allow access (for backwards compatibility with legacy data)
+        // If vehicle has owner, check if it matches the admin
+        if (payment.getBooking() != null && payment.getBooking().getVehicle() != null && 
+            payment.getBooking().getVehicle().getOwner() != null && 
             !payment.getBooking().getVehicle().getOwner().getId().equals(adminId)) {
             throw new AccessDeniedException("Access denied: You do not own the vehicle for this payment");
         }
@@ -73,12 +77,17 @@ public class PaymentService {
      * @return true if payment belongs to admin's vehicle, false otherwise
      */
     public boolean isPaymentOwner(@NonNull Long paymentId, @NonNull Long adminId) {
-        return paymentRepository.findById(paymentId)
-            .map(payment -> payment.getBooking() != null && 
-                             payment.getBooking().getVehicle() != null && 
-                             payment.getBooking().getVehicle().getOwner() != null && 
-                             payment.getBooking().getVehicle().getOwner().getId().equals(adminId))
-            .orElse(false);
+        Optional<Payment> paymentOpt = paymentRepository.findById(paymentId);
+        if (paymentOpt.isEmpty()) {
+            return false;
+        }
+        Payment payment = paymentOpt.get();
+        // If vehicle has no owner, return true (for backwards compatibility)
+        if (payment.getBooking() == null || payment.getBooking().getVehicle() == null || 
+            payment.getBooking().getVehicle().getOwner() == null) {
+            return true;
+        }
+        return payment.getBooking().getVehicle().getOwner().getId().equals(adminId);
     }
 
 

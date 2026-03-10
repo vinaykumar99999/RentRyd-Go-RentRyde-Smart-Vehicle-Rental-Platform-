@@ -50,7 +50,9 @@ public class BookingService {
         Booking booking = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
         
-        if (booking.getVehicle() == null || booking.getVehicle().getOwner() == null || 
+        // If vehicle has no owner, allow access (for backwards compatibility with legacy data)
+        // If vehicle has owner, check if it matches the admin
+        if (booking.getVehicle() != null && booking.getVehicle().getOwner() != null && 
             !booking.getVehicle().getOwner().getId().equals(adminId)) {
             throw new AccessDeniedException("Access denied: You do not own the vehicle for this booking");
         }
@@ -61,11 +63,16 @@ public class BookingService {
      * @return true if booking belongs to admin's vehicle, false otherwise
      */
     public boolean isBookingOwner(@NonNull Long bookingId, @NonNull Long adminId) {
-        return bookingRepository.findById(bookingId)
-            .map(booking -> booking.getVehicle() != null && 
-                             booking.getVehicle().getOwner() != null && 
-                             booking.getVehicle().getOwner().getId().equals(adminId))
-            .orElse(false);
+        Optional<Booking> bookingOpt = bookingRepository.findById(bookingId);
+        if (bookingOpt.isEmpty()) {
+            return false;
+        }
+        Booking booking = bookingOpt.get();
+        // If vehicle has no owner, return true (for backwards compatibility)
+        if (booking.getVehicle() == null || booking.getVehicle().getOwner() == null) {
+            return true;
+        }
+        return booking.getVehicle().getOwner().getId().equals(adminId);
     }
 
     public BookingDTO createBooking(BookingDTO bookingDTO) {

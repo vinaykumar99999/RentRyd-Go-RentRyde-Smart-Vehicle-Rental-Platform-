@@ -49,7 +49,7 @@ const AdminVehicles = () => {
 
   const fetchVehicles = async () => {
     try {
-      const response = await api.get('/vehicles');
+      const response = await api.get('/vehicles/my-vehicles');
       if (response.data.success) {
         const vehiclesWithUrlFix = response.data.data.map(vehicle => ({
           ...vehicle,
