@@ -36,7 +36,18 @@ public class NotificationController {
     @GetMapping
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     @SuppressWarnings("all")
-    public ResponseEntity<ApiResponse<List<NotificationDTO>>> getMyNotifications(@AuthenticationPrincipal String email) {
+    public ResponseEntity<ApiResponse<List<NotificationDTO>>> getMyNotifications(@AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
@@ -54,12 +65,60 @@ public class NotificationController {
     }
     
     /**
+     * Get all notifications for the authenticated user and mark them as read
+     */
+    @GetMapping("/fetch-and-read")
+    @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @SuppressWarnings("all")
+    public ResponseEntity<ApiResponse<List<NotificationDTO>>> getNotificationsAndMarkAsRead(@AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
+        if (email == null) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
+        // Get user from database using email
+        var userOpt = notificationService.getUserByEmail(email);
+        if (userOpt.isEmpty()) {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not found"));
+        }
+        
+        // Mark all notifications as read
+        notificationService.markAllAsRead(userOpt.get().getId());
+        
+        List<NotificationDTO> notifications = notificationService.getNotificationsForUser(userOpt.get().getId());
+        return ResponseEntity.ok(ApiResponse.success("Notifications retrieved and marked as read", notifications));
+    }
+    
+    /**
      * Get unread notifications for the authenticated user
      */
     @GetMapping("/unread")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     @SuppressWarnings("all")
-    public ResponseEntity<ApiResponse<List<NotificationDTO>>> getUnreadNotifications(@AuthenticationPrincipal String email) {
+    public ResponseEntity<ApiResponse<List<NotificationDTO>>> getUnreadNotifications(@AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
@@ -81,7 +140,18 @@ public class NotificationController {
     @GetMapping("/unread-count")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     @SuppressWarnings("all")
-    public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(@AuthenticationPrincipal String email) {
+    public ResponseEntity<ApiResponse<Map<String, Long>>> getUnreadCount(@AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
@@ -102,8 +172,20 @@ public class NotificationController {
      */
     @PutMapping("/{id}/read")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @SuppressWarnings("all")
     public ResponseEntity<ApiResponse<NotificationDTO>> markAsRead(@PathVariable @NonNull Long id,
-                                                                   @AuthenticationPrincipal String email) {
+                                                                   @AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
@@ -145,7 +227,18 @@ public class NotificationController {
     @PutMapping("/read-all")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     @SuppressWarnings("all")
-    public ResponseEntity<ApiResponse<String>> markAllAsRead(@AuthenticationPrincipal String email) {
+    public ResponseEntity<ApiResponse<String>> markAllAsRead(@AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated"));
+        }
+        
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
@@ -166,9 +259,16 @@ public class NotificationController {
      */
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('CUSTOMER', 'ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @SuppressWarnings("all")
     public ResponseEntity<ApiResponse<String>> deleteNotification(@PathVariable @NonNull Long id,
-                                                                  @AuthenticationPrincipal String email) {
-        if (email == null) {
+                                                                  @AuthenticationPrincipal Object principal) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
         }
@@ -207,8 +307,19 @@ public class NotificationController {
      */
     @PostMapping("/admin-request")
     @SuppressWarnings("all")
-    public ResponseEntity<ApiResponse<NotificationDTO>> requestAdminRole(@AuthenticationPrincipal String email,
+    public ResponseEntity<ApiResponse<NotificationDTO>> requestAdminRole(@AuthenticationPrincipal Object principal,
                                                                         @RequestBody Map<String, String> request) {
+        // Handle both User object and String (email) as principal
+        String email;
+        if (principal instanceof User) {
+            email = ((User) principal).getEmail();
+        } else if (principal instanceof String) {
+            email = (String) principal;
+        } else {
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
+                    .body(ApiResponse.error("Unauthorized", "User not authenticated. Please login first."));
+        }
+        
         System.out.println("[DEBUG] Admin request received from: " + email);
         if (email == null) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)

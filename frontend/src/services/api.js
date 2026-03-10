@@ -102,7 +102,7 @@ export const vehicleApi = {
 
 // Notification API methods
 export const notificationApi = {
-  getNotifications: () => api.get('/api/notifications'),
+  getNotifications: () => api.get('/api/notifications/fetch-and-read'),
   getUnreadNotifications: () => api.get('/api/notifications/unread'),
   getUnreadCount: () => api.get('/api/notifications/unread-count'),
   markAsRead: (notificationId) => api.put(`/api/notifications/${notificationId}/read`),
