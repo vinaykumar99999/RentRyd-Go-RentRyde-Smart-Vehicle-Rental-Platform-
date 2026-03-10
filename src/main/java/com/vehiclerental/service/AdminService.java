@@ -50,9 +50,21 @@ public class AdminService {
     }
 
     /**
-     * Validate that the booking belongs to a vehicle owned by the given admin
+     * Check if user is a Super Admin
      */
-    private void validateBookingOwnership(@NonNull Long bookingId, @NonNull Long adminId) {
+    public boolean isSuperAdmin(User user) {
+        return user != null && user.getRole() == User.UserRole.SUPER_ADMIN;
+    }
+
+    /**
+     * Validate that the booking belongs to a vehicle owned by the given admin
+     * Super Admins cannot modify bookings - they can only view
+     */
+    private void validateBookingOwnership(@NonNull Long bookingId, @NonNull Long adminId, boolean isSuperAdmin) {
+        if (isSuperAdmin) {
+            throw new AccessDeniedException("Access denied: Super Admin cannot modify bookings");
+        }
+        
         Booking booking = bookingRepository.findById(bookingId)
             .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
         
@@ -64,13 +76,44 @@ public class AdminService {
         }
     }
 
-    public Map<String, Object> getDashboardStats(@NonNull Long adminId) {
+    public Map<String, Object> getDashboardStats(@NonNull Long adminId, boolean isSuperAdmin) {
         Map<String, Object> stats = new HashMap<>();
         
         // Total users - always show for admins
         stats.put("totalUsers", userRepository.count());
         
-        // Get stats only for vehicles owned by this admin
+        if (isSuperAdmin) {
+            // Super Admin sees ALL platform data
+            List<Vehicle> allVehicles = vehicleRepository.findAll();
+            stats.put("totalVehicles", allVehicles.size());
+            
+            // Get all bookings
+            List<Booking> allBookings = bookingRepository.findAll();
+            stats.put("totalBookings", allBookings.size());
+            stats.put("pendingBookings", allBookings.stream()
+                .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING).count());
+            stats.put("completedBookings", allBookings.stream()
+                .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED).count());
+            
+            // Calculate total revenue from all bookings
+            BigDecimal totalRevenue = allBookings.stream()
+                .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED || b.getStatus() == Booking.BookingStatus.ACTIVE)
+                .map(b -> b.getTotalAmount() != null ? b.getTotalAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+            stats.put("totalRevenue", totalRevenue);
+            
+            // Additional Super Admin stats
+            stats.put("totalAdmins", userRepository.findAll().stream()
+                .filter(u -> u.getRole() == User.UserRole.ADMIN || u.getRole() == User.UserRole.ADMIN_VEHICLE_OWNER)
+                .count());
+            stats.put("totalCustomers", userRepository.findAll().stream()
+                .filter(u -> u.getRole() == User.UserRole.CUSTOMER)
+                .count());
+            
+            return stats;
+        }
+        
+        // Regular Admin - Get stats only for vehicles owned by this admin
         List<Vehicle> adminVehicles = vehicleRepository.findByOwnerId(adminId);
         stats.put("totalVehicles", adminVehicles.size());
         
@@ -92,7 +135,16 @@ public class AdminService {
         return stats;
     }
 
-    public List<BookingDTO> getAllBookings(@NonNull Long adminId) {
+    public List<BookingDTO> getAllBookings(@NonNull Long adminId, boolean isSuperAdmin) {
+        if (isSuperAdmin) {
+            // Super Admin sees ALL bookings
+            return bookingRepository.findAll().stream()
+                    .filter(booking -> booking != null)
+                    .map(booking -> bookingService.convertToDTO(booking))
+                    .filter(dto -> dto != null)
+                    .collect(Collectors.toList());
+        }
+        
         // Return only bookings for vehicles owned by this admin
         return bookingRepository.findByVehicleOwnerId(adminId).stream()
                 .filter(booking -> booking != null)
@@ -101,9 +153,9 @@ public class AdminService {
                 .collect(Collectors.toList());
     }
 
-    public BookingDTO updateBookingStatus(@NonNull Long bookingId, String status, @NonNull Long adminId) {
-        // Validate ownership first
-        validateBookingOwnership(bookingId, adminId);
+    public BookingDTO updateBookingStatus(@NonNull Long bookingId, String status, @NonNull Long adminId, boolean isSuperAdmin) {
+        // Validate ownership first - this will also block Super Admins from modifying
+        validateBookingOwnership(bookingId, adminId, isSuperAdmin);
         
         Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
         if (bookingOptional.isEmpty()) {
@@ -146,9 +198,17 @@ public class AdminService {
         }
     }
 
-    public List<PaymentDTO> getAllPayments(@NonNull Long adminId) {
-        // Return only payments for bookings of vehicles owned by this admin
-        List<Payment> payments = paymentRepository.findByVehicleOwnerId(adminId);
+    public List<PaymentDTO> getAllPayments(@NonNull Long adminId, boolean isSuperAdmin) {
+        List<Payment> payments;
+        
+        if (isSuperAdmin) {
+            // Super Admin sees ALL payments
+            payments = paymentRepository.findAll();
+        } else {
+            // Return only payments for bookings of vehicles owned by this admin
+            payments = paymentRepository.findByVehicleOwnerId(adminId);
+        }
+        
         // Initialize lazy associations to avoid LazyInitializationException
         for (Payment payment : payments) {
             if (payment.getBooking() != null) {

@@ -55,6 +55,7 @@ public class VehicleController {
     }
 
     // Get current user's vehicles (for admin/vehicle owner)
+    // Super Admin sees ALL vehicles
     @GetMapping("/my-vehicles")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<VehicleDTO>>> getMyVehicles(@AuthenticationPrincipal User user) {
@@ -62,12 +63,20 @@ public class VehicleController {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", "User not authenticated"));
         }
-        List<VehicleDTO> vehicles = vehicleService.getVehiclesByOwner(user.getId());
+        
+        // Check if Super Admin - return all vehicles
+        boolean isSuperAdmin = user.getRole() == User.UserRole.SUPER_ADMIN;
+        List<VehicleDTO> vehicles;
+        if (isSuperAdmin) {
+            vehicles = vehicleService.getAllVehicles();
+        } else {
+            vehicles = vehicleService.getVehiclesByOwner(user.getId());
+        }
         return ResponseEntity.ok(ApiResponse.success("My vehicles retrieved successfully", vehicles));
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<VehicleDTO>> addVehicle(
             @RequestBody VehicleDTO vehicleDTO,
             @AuthenticationPrincipal User user) {
@@ -81,7 +90,7 @@ public class VehicleController {
     }
 
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(
             @PathVariable @NonNull Long id, 
             @RequestBody VehicleDTO vehicleDTO,
@@ -106,7 +115,7 @@ public class VehicleController {
 
     // Update vehicle status only
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicleStatus(
             @PathVariable @NonNull Long id, 
             @RequestParam @NonNull String status,
@@ -131,7 +140,7 @@ public class VehicleController {
 
     // Check if vehicle can be deleted (admin only)
     @GetMapping("/{id}/deletion-eligibility")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<VehicleDeletionResponse>> checkDeletionEligibility(
             @PathVariable @NonNull Long id,
             @AuthenticationPrincipal User user) {
@@ -154,7 +163,7 @@ public class VehicleController {
     }
 
     @DeleteMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<String>> deleteVehicle(
             @PathVariable @NonNull Long id,
             @AuthenticationPrincipal User user) {
@@ -183,9 +192,10 @@ public class VehicleController {
      * Force delete a vehicle even with active bookings.
      * This will cancel all pending/confirmed bookings and process refunds for paid bookings.
      * Customers will be notified about the cancellation and refunds.
+     * NOTE: Super Admins cannot perform this action - only vehicle owners can.
      */
     @DeleteMapping("/{id}/force")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> forceDeleteVehicle(
             @PathVariable @NonNull Long id,
             @AuthenticationPrincipal User user) {

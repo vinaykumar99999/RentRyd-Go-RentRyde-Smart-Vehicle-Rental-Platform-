@@ -24,25 +24,27 @@ public class AdminController {
     @GetMapping("/stats")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(@AuthenticationPrincipal User user) {
-        Map<String, Object> stats = adminService.getDashboardStats(user.getId());
+        boolean isSuperAdmin = adminService.isSuperAdmin(user);
+        Map<String, Object> stats = adminService.getDashboardStats(user.getId(), isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.success("Dashboard statistics retrieved", stats));
     }
 
     @GetMapping("/bookings")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllBookings(@AuthenticationPrincipal User user) {
-        List<BookingDTO> bookings = adminService.getAllBookings(user.getId());
+        boolean isSuperAdmin = adminService.isSuperAdmin(user);
+        List<BookingDTO> bookings = adminService.getAllBookings(user.getId(), isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.success("All bookings retrieved", bookings));
     }
 
     @PutMapping("/bookings/{bookingId}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<BookingDTO>> updateBookingStatus(
             @PathVariable @NonNull Long bookingId,
             @RequestParam String status,
             @AuthenticationPrincipal User user) {
         try {
-            BookingDTO updatedBooking = adminService.updateBookingStatus(bookingId, status, user.getId());
+            BookingDTO updatedBooking = adminService.updateBookingStatus(bookingId, status, user.getId(), false);
             if (updatedBooking != null) {
                 return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));
             }
@@ -57,7 +59,8 @@ public class AdminController {
     @GetMapping("/payments")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<PaymentDTO>>> getAllPayments(@AuthenticationPrincipal User user) {
-        List<PaymentDTO> payments = adminService.getAllPayments(user.getId());
+        boolean isSuperAdmin = adminService.isSuperAdmin(user);
+        List<PaymentDTO> payments = adminService.getAllPayments(user.getId(), isSuperAdmin);
         return ResponseEntity.ok(ApiResponse.success("All payments retrieved", payments));
     }
 
