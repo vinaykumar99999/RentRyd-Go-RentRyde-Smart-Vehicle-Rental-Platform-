@@ -81,7 +81,13 @@ const Home = () => {
           <div className="text-center">
             <div className="inline-flex items-center gap-2 bg-white/20 backdrop-blur-sm px-4 py-2 rounded-full text-white/90 text-sm mb-6">
               <span className="w-2 h-2 bg-green-400 rounded-full animate-pulse"></span>
-              {isAuthenticated && user ? `Welcome back, ${user.firstName || user.email}!` : 'Now serving in 50+ cities'}
+              {isAuthenticated && user ? (
+                user.role === 'SUPER_ADMIN' ? 
+                  `Welcome, Super Admin! You have full platform access` :
+                  user.role === 'ADMIN' ?
+                    `Welcome back, ${user.firstName || user.email}!` :
+                    `Welcome back, ${user.firstName || user.email}!`
+              ) : 'Now serving in 50+ cities'}
             </div>
             
             <h1 className="text-5xl md:text-7xl font-bold text-white mb-6 leading-tight">
@@ -98,14 +104,14 @@ const Home = () => {
             
             <div className="flex flex-col sm:flex-row gap-4 justify-center">
               {isAuthenticated ? (
-                user?.role === 'ADMIN' ? (
+                user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN' ? (
                   <>
                     <Link
                       to="/admin/dashboard"
                       className="group px-8 py-4 bg-white text-blue-600 rounded-xl font-bold text-lg shadow-lg hover:shadow-xl hover:-translate-y-1 transition-all duration-300"
                     >
                       <span className="flex items-center justify-center gap-2">
-                        Provider Dashboard
+                        {user?.role === 'SUPER_ADMIN' ? 'Super Admin Dashboard' : 'Provider Dashboard'}
                         <svg className="w-5 h-5 group-hover:translate-x-1 transition-transform" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M13 7l5 5m0 0l-5 5m5-5H6" />
                         </svg>
@@ -115,7 +121,7 @@ const Home = () => {
                       to="/admin/vehicles"
                       className="group px-8 py-4 bg-white/20 backdrop-blur-sm text-white rounded-xl font-bold text-lg border-2 border-white/30 hover:bg-white/30 transition-all duration-300"
                     >
-                      Manage Vehicles
+                      {user?.role === 'SUPER_ADMIN' ? 'View All Vehicles' : 'Manage Vehicles'}
                     </Link>
                   </>
                 ) : (
@@ -432,54 +438,6 @@ const Home = () => {
                 <p className="text-gray-600 leading-relaxed">{item.description}</p>
               </div>
             ))}
-          </div>
-        </div>
-      </div>
-
-      {/* Footer */}
-      <div className="bg-gray-900 text-white py-16">
-        <div className="max-w-7xl mx-auto px-4">
-          <div className="grid grid-cols-1 md:grid-cols-4 gap-8 mb-12">
-            <div>
-              <h3 className="text-2xl font-bold mb-4">VehicleRental</h3>
-              <p className="text-gray-400">
-                Your trusted partner for premium car rental services across India.
-              </p>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Quick Links</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li><Link to="/vehicles" className="hover:text-white transition-colors">Browse Vehicles</Link></li>
-                <li><Link to="/my-bookings" className="hover:text-white transition-colors">My Bookings</Link></li>
-                <li><Link to="/login" className="hover:text-white transition-colors">Login</Link></li>
-                <li><Link to="/register" className="hover:text-white transition-colors">Register</Link></li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Contact</h4>
-              <ul className="space-y-2 text-gray-400">
-                <li>support@vehiclerental.com</li>
-                <li>+91 99999 99999</li>
-                <li>Available 24/7</li>
-              </ul>
-            </div>
-            <div>
-              <h4 className="font-bold mb-4">Follow Us</h4>
-              <div className="flex gap-4">
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors">
-                  <span className="text-lg">f</span>
-                </a>
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors">
-                  <span className="text-lg">in</span>
-                </a>
-                <a href="#" className="w-10 h-10 bg-gray-800 rounded-full flex items-center justify-center hover:bg-blue-600 transition-colors">
-                  <span className="text-lg">X</span>
-                </a>
-              </div>
-            </div>
-          </div>
-          <div className="border-t border-gray-800 pt-8 text-center text-gray-400">
-            © 2024 VehicleRental. All rights reserved.
           </div>
         </div>
       </div>
