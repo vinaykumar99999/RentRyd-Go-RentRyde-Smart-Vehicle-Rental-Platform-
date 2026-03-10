@@ -128,6 +128,10 @@ public class NotificationController {
         }
         
         NotificationDTO updated = notificationService.markAsRead(id);
+        if (updated == null) {
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Failed", "Could not mark notification as read"));
+        }
         return ResponseEntity.ok(ApiResponse.success("Notification marked as read", updated));
     }
     

@@ -2,12 +2,16 @@ package com.vehiclerental.service;
 
 import com.vehiclerental.dto.PaymentDTO;
 import com.vehiclerental.model.Booking;
+import com.vehiclerental.model.Notification;
 import com.vehiclerental.model.Payment;
+import com.vehiclerental.model.User;
 import com.vehiclerental.repository.BookingRepository;
 import com.vehiclerental.repository.PaymentRepository;
+import com.vehiclerental.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 import java.time.LocalDateTime;
+import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import org.springframework.lang.NonNull;
@@ -22,6 +26,9 @@ public class PaymentService {
 
     @Autowired
     private NotificationService notificationService;
+
+    @Autowired
+    private UserRepository userRepository;
 
 
     public PaymentDTO processPayment(@NonNull Long bookingId, String paymentMethod) {
@@ -59,6 +66,49 @@ public class PaymentService {
         // Update booking status to ACTIVE after payment
         booking.setStatus(Booking.BookingStatus.ACTIVE);
         bookingRepository.save(booking);
+
+        // Send payment confirmation notification to customer
+        try {
+            String notificationTitle = "Payment Successful";
+            String notificationMessage = String.format(
+                "Your payment of ₹%.2f has been processed successfully! Transaction ID: %s. Your booking (ID: %d) is now active.",
+                savedPayment.getAmount(),
+                savedPayment.getTransactionId(),
+                bookingId
+            );
+            
+            notificationService.createNotificationWithDetails(
+                booking.getUser().getId(),
+                notificationTitle,
+                notificationMessage,
+                Notification.NotificationType.BOOKING_CONFIRMED,
+                booking.getVehicle() != null ? booking.getVehicle().getId() : null,
+                bookingId,
+                null
+            );
+            
+            // Notify admins about successful payment
+            List<User> admins = userRepository.findByRole(User.UserRole.ADMIN);
+            admins.addAll(userRepository.findByRole(User.UserRole.SUPER_ADMIN));
+            
+            for (User admin : admins) {
+                String adminMessage = String.format(
+                    "Payment received: ₹%.2f from %s for booking ID: %d (%s)",
+                    savedPayment.getAmount(),
+                    booking.getUser().getEmail(),
+                    bookingId,
+                    booking.getVehicle() != null ? booking.getVehicle().getName() : "Vehicle"
+                );
+                notificationService.createNotification(
+                    admin.getId(),
+                    "Payment Received",
+                    adminMessage,
+                    Notification.NotificationType.BOOKING_CONFIRMED
+                );
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to send payment notification: " + e.getMessage());
+        }
 
         return convertToDTO(savedPayment);
     }

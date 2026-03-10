@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import { notificationApi, adminUserApi } from '../services/api';
 import authService from '../services/auth';
 
@@ -8,70 +8,123 @@ const Notifications = () => {
   const [error, setError] = useState('');
   const [filter, setFilter] = useState('all'); // 'all', 'unread'
   const [actionLoading, setActionLoading] = useState(null);
+  const [successMessage, setSuccessMessage] = useState('');
 
   const user = authService.getUser();
   const isSuperAdmin = user?.role === 'SUPER_ADMIN';
 
-  useEffect(() => {
-    fetchNotifications();
-  }, [filter]);
-
-  const fetchNotifications = async () => {
+  // Wrap fetchNotifications in useCallback to avoid dependency issues
+  const fetchNotifications = useCallback(async () => {
     try {
       setLoading(true);
+      setError(''); // Clear error on new fetch
+      
       const response = filter === 'unread' 
         ? await notificationApi.getUnreadNotifications()
         : await notificationApi.getNotifications();
       
-      if (response.data.success) {
+      if (response.data && response.data.success) {
         setNotifications(response.data.data || []);
-      } else {
+      } else if (response.data && !response.data.success) {
         setError(response.data.message || 'Failed to load notifications');
+        setNotifications([]);
       }
     } catch (err) {
-      // Handle errors - don't auto-logout on 401, just show error
-      setError(err.response?.data?.message || 'Failed to load notifications');
+      // Handle different error scenarios
+      if (err.response) {
+        // Server responded with error
+        const status = err.response.status;
+        const data = err.response.data;
+        
+        if (status === 401) {
+          setError('Your session has expired. Please login again.');
+        } else if (status === 403) {
+          setError('You do not have permission to view notifications.');
+        } else if (data && data.message) {
+          setError(data.message);
+        } else {
+          setError('Failed to load notifications. Please try again.');
+        }
+      } else if (err.request) {
+        // Request made but no response
+        setError('Unable to connect to server. Please check your internet connection.');
+      } else {
+        setError('An unexpected error occurred.');
+      }
       console.error('Error fetching notifications:', err);
+      setNotifications([]);
     } finally {
       setLoading(false);
     }
-  };
+  }, [filter]);
+
+  useEffect(() => {
+    fetchNotifications();
+  }, [fetchNotifications]);
 
   const handleMarkAsRead = async (notificationId) => {
     try {
-      await notificationApi.markAsRead(notificationId);
-      setNotifications(notifications.map(notif => 
-        notif.id === notificationId ? { ...notif, isRead: true } : notif
-      ));
+      const response = await notificationApi.markAsRead(notificationId);
+      if (response.data && response.data.success) {
+        setNotifications(notifications.map(notif => 
+          notif.id === notificationId ? { ...notif, isRead: true } : notif
+        ));
+        setSuccessMessage('Notification marked as read');
+        setTimeout(() => setSuccessMessage(''), 3000);
+      } else {
+        setError(response.data?.message || 'Failed to mark notification as read');
+      }
     } catch (err) {
       console.error('Error marking notification as read:', err);
+      setError(err.response?.data?.message || 'Failed to mark notification as read');
     }
   };
 
   const handleMarkAllAsRead = async () => {
     try {
-      await notificationApi.markAllAsRead();
-      setNotifications(notifications.map(notif => ({ ...notif, isRead: true })));
+      const response = await notificationApi.markAllAsRead();
+      if (response.data && response.data.success) {
+        setNotifications(notifications.map(notif => ({ ...notif, isRead: true })));
+        setSuccessMessage('All notifications marked as read');
+        setTimeout(() => setSuccessMessage(''), 3000);
+      } else {
+        setError(response.data?.message || 'Failed to mark all as read');
+      }
     } catch (err) {
       console.error('Error marking all as read:', err);
+      setError(err.response?.data?.message || 'Failed to mark all as read');
     }
   };
 
   const handleDelete = async (notificationId) => {
     try {
-      await notificationApi.deleteNotification(notificationId);
-      setNotifications(notifications.filter(notif => notif.id !== notificationId));
+      const response = await notificationApi.deleteNotification(notificationId);
+      if (response.data && response.data.success) {
+        setNotifications(notifications.filter(notif => notif.id !== notificationId));
+        setSuccessMessage('Notification deleted');
+        setTimeout(() => setSuccessMessage(''), 3000);
+      } else {
+        setError(response.data?.message || 'Failed to delete notification');
+      }
     } catch (err) {
       console.error('Error deleting notification:', err);
+      setError(err.response?.data?.message || 'Failed to delete notification');
     }
   };
 
   const handleApproveRequest = async (notificationId) => {
     try {
       setActionLoading(notificationId);
-      await adminUserApi.approveRequest(notificationId);
-      // Refresh notifications to see updated status
-      await fetchNotifications();
+      setError('');
+      const response = await adminUserApi.approveRequest(notificationId);
+      if (response.data && response.data.success) {
+        setSuccessMessage('Admin request approved successfully');
+        // Refresh notifications to see updated status
+        await fetchNotifications();
+        setTimeout(() => setSuccessMessage(''), 3000);
+      } else {
+        setError(response.data?.message || 'Failed to approve request');
+      }
     } catch (err) {
       console.error('Error approving request:', err);
       setError(err.response?.data?.message || 'Failed to approve request');
@@ -83,9 +136,16 @@ const Notifications = () => {
   const handleDeclineRequest = async (notificationId) => {
     try {
       setActionLoading(notificationId);
-      await adminUserApi.declineRequest(notificationId);
-      // Refresh notifications to see updated status
-      await fetchNotifications();
+      setError('');
+      const response = await adminUserApi.declineRequest(notificationId);
+      if (response.data && response.data.success) {
+        setSuccessMessage('Admin request declined');
+        // Refresh notifications to see updated status
+        await fetchNotifications();
+        setTimeout(() => setSuccessMessage(''), 3000);
+      } else {
+        setError(response.data?.message || 'Failed to decline request');
+      }
     } catch (err) {
       console.error('Error declining request:', err);
       setError(err.response?.data?.message || 'Failed to decline request');
@@ -114,6 +174,10 @@ const Notifications = () => {
         return '🎉';
       case 'ADMIN_REQUEST_DECLINED':
         return '😔';
+      case 'PAYMENT_SUCCESSFUL':
+        return '💳';
+      case 'NEW_BOOKING':
+        return '📝';
       case 'SYSTEM':
       default:
         return '📢';
@@ -136,6 +200,15 @@ const Notifications = () => {
   };
 
   const unreadCount = notifications.filter(n => !n.isRead).length;
+
+  // Handle filter change
+  const handleFilterChange = (newFilter) => {
+    if (newFilter !== filter) {
+      setFilter(newFilter);
+      setError('');
+      setSuccessMessage('');
+    }
+  };
 
   if (loading) {
     return (
@@ -169,14 +242,37 @@ const Notifications = () => {
         {/* Error Message */}
         {error && (
           <div className="mb-4 p-4 bg-red-100 border border-red-400 text-red-700 rounded-lg">
-            {error}
+            <div className="flex justify-between items-center">
+              <span>{error}</span>
+              <button 
+                onClick={() => setError('')}
+                className="text-red-700 hover:text-red-900 font-bold"
+              >
+                ×
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Success Message */}
+        {successMessage && (
+          <div className="mb-4 p-4 bg-green-100 border border-green-400 text-green-700 rounded-lg">
+            <div className="flex justify-between items-center">
+              <span>{successMessage}</span>
+              <button 
+                onClick={() => setSuccessMessage('')}
+                className="text-green-700 hover:text-green-900 font-bold"
+              >
+                ×
+              </button>
+            </div>
           </div>
         )}
 
         {/* Filter Tabs */}
         <div className="flex gap-2 mb-6">
           <button
-            onClick={() => setFilter('all')}
+            onClick={() => handleFilterChange('all')}
             className={`px-4 py-2 rounded-lg transition-colors ${
               filter === 'all' 
                 ? 'bg-blue-600 text-white' 
@@ -186,7 +282,7 @@ const Notifications = () => {
             All ({notifications.length})
           </button>
           <button
-            onClick={() => setFilter('unread')}
+            onClick={() => handleFilterChange('unread')}
             className={`px-4 py-2 rounded-lg transition-colors ${
               filter === 'unread' 
                 ? 'bg-blue-600 text-white' 
@@ -242,6 +338,11 @@ const Notifications = () => {
                     {notification.relatedBookingId && (
                       <p className="text-sm text-gray-500">
                         Booking ID: #{notification.relatedBookingId}
+                      </p>
+                    )}
+                    {notification.relatedVehicleId && (
+                      <p className="text-sm text-gray-500">
+                        Vehicle ID: #{notification.relatedVehicleId}
                       </p>
                     )}
                     {notification.refundAmount && (

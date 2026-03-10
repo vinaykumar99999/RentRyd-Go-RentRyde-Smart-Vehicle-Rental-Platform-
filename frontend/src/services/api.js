@@ -73,6 +73,8 @@ export const adminUserApi = {
   promoteToAdmin: (userId) => api.post(`/admin/users/${userId}/promote`),
   demoteToCustomer: (userId) => api.post(`/admin/users/${userId}/demote`),
   getUserBookingHistory: (userId) => api.get(`/admin/users/${userId}/bookings`),
+  approveRequest: (notificationId) => api.post(`/api/notifications/${notificationId}/approve-request`),
+  declineRequest: (notificationId) => api.post(`/api/notifications/${notificationId}/decline-request`),
 };
 
 // Admin Booking API methods

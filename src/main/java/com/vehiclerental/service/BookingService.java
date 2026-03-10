@@ -89,6 +89,35 @@ public class BookingService {
         booking.setCreatedAt(LocalDateTime.now());
 
         Booking savedBooking = bookingRepository.save(booking);
+        
+        // Notify admins about new booking
+        try {
+            List<User> admins = userRepository.findByRole(User.UserRole.ADMIN);
+            admins.addAll(userRepository.findByRole(User.UserRole.SUPER_ADMIN));
+            admins.addAll(userRepository.findByRole(User.UserRole.ADMIN_VEHICLE_OWNER));
+            
+            String vehicleName = vehicle.getName();
+            String message = String.format(
+                "New booking request for %s (ID: %d) from %s to %s. Total: ₹%.2f. Please review and approve.",
+                vehicleName != null ? vehicleName : "Vehicle",
+                savedBooking.getId(),
+                booking.getStartDate(),
+                booking.getEndDate(),
+                savedBooking.getTotalAmount() != null ? savedBooking.getTotalAmount() : BigDecimal.ZERO
+            );
+            
+            for (User admin : admins) {
+                notificationService.createNotification(
+                    admin.getId(),
+                    "New Booking Request",
+                    message,
+                    Notification.NotificationType.BOOKING_STATUS_CHANGED
+                );
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to send new booking notification to admins: " + e.getMessage());
+        }
+        
         return convertToDTO(savedBooking);
     }
 
@@ -123,6 +152,34 @@ public class BookingService {
         Booking booking = bookingOptional.get();
         booking.setStatus(Booking.BookingStatus.CANCELLED);
         bookingRepository.save(booking);
+        
+        // Send notification to admins about cancellation
+        try {
+            List<User> admins = userRepository.findByRole(User.UserRole.ADMIN);
+            admins.addAll(userRepository.findByRole(User.UserRole.SUPER_ADMIN));
+            admins.addAll(userRepository.findByRole(User.UserRole.ADMIN_VEHICLE_OWNER));
+            
+            String vehicleName = booking.getVehicle().getName();
+            String message = String.format(
+                "Booking (ID: %d) for %s from %s to %s has been cancelled by the customer.",
+                booking.getId(),
+                vehicleName != null ? vehicleName : "Vehicle",
+                booking.getStartDate(),
+                booking.getEndDate()
+            );
+            
+            for (User admin : admins) {
+                notificationService.createNotification(
+                    admin.getId(),
+                    "Booking Cancelled by Customer",
+                    message,
+                    Notification.NotificationType.BOOKING_CANCELLED
+                );
+            }
+        } catch (Exception e) {
+            System.err.println("Failed to send cancellation notification to admins: " + e.getMessage());
+        }
+        
         return true;
     }
 
