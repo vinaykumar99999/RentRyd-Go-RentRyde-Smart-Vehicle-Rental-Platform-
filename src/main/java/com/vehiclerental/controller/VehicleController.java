@@ -82,13 +82,26 @@ public class VehicleController {
 
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(@PathVariable @NonNull Long id, @RequestBody VehicleDTO vehicleDTO) {
-        VehicleDTO updatedVehicle = vehicleService.updateVehicle(id, vehicleDTO);
-        if (updatedVehicle != null) {
-            return ResponseEntity.ok(ApiResponse.success("Vehicle updated successfully", updatedVehicle));
+    public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicle(
+            @PathVariable @NonNull Long id, 
+            @RequestBody VehicleDTO vehicleDTO,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            vehicleService.validateOwnership(id, user.getId());
+            VehicleDTO updatedVehicle = vehicleService.updateVehicle(id, vehicleDTO);
+            if (updatedVehicle != null) {
+                return ResponseEntity.ok(ApiResponse.success("Vehicle updated successfully", updatedVehicle));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+        } catch (VehicleService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
     }
 
     // Update vehicle status only
@@ -96,36 +109,66 @@ public class VehicleController {
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<VehicleDTO>> updateVehicleStatus(
             @PathVariable @NonNull Long id, 
-            @RequestParam @NonNull String status) {
-        VehicleDTO updatedVehicle = vehicleService.updateVehicleStatus(id, status);
-        if (updatedVehicle != null) {
-            return ResponseEntity.ok(ApiResponse.success("Vehicle status updated successfully", updatedVehicle));
+            @RequestParam @NonNull String status,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            vehicleService.validateOwnership(id, user.getId());
+            VehicleDTO updatedVehicle = vehicleService.updateVehicleStatus(id, status);
+            if (updatedVehicle != null) {
+                return ResponseEntity.ok(ApiResponse.success("Vehicle status updated successfully", updatedVehicle));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+        } catch (VehicleService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
     }
 
     // Check if vehicle can be deleted (admin only)
     @GetMapping("/{id}/deletion-eligibility")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<VehicleDeletionResponse>> checkDeletionEligibility(@PathVariable @NonNull Long id) {
-        VehicleDeletionResponse response = vehicleService.checkDeletionEligibility(id);
-        if (response.getMessage().equals("Vehicle not found")) {
-            return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                    .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+    public ResponseEntity<ApiResponse<VehicleDeletionResponse>> checkDeletionEligibility(
+            @PathVariable @NonNull Long id,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            vehicleService.validateOwnership(id, user.getId());
+            VehicleDeletionResponse response = vehicleService.checkDeletionEligibility(id);
+            if (response.getMessage().equals("Vehicle not found")) {
+                return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                        .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+            }
+            return ResponseEntity.ok(ApiResponse.success("Deletion eligibility checked", response));
+        } catch (VehicleService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.ok(ApiResponse.success("Deletion eligibility checked", response));
     }
 
     @DeleteMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<String>> deleteVehicle(@PathVariable @NonNull Long id) {
+    public ResponseEntity<ApiResponse<String>> deleteVehicle(
+            @PathVariable @NonNull Long id,
+            @AuthenticationPrincipal User user) {
         try {
+            // Validate ownership
+            vehicleService.validateOwnership(id, user.getId());
             if (vehicleService.deleteVehicle(id)) {
                 return ResponseEntity.ok(ApiResponse.success("Vehicle deleted successfully", "Vehicle with id " + id + " deleted"));
             }
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(ApiResponse.error("Vehicle not found", "Vehicle with id " + id + " not found"));
+        } catch (VehicleService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
         } catch (IllegalStateException e) {
             // Vehicle has active bookings
             return ResponseEntity.status(HttpStatus.CONFLICT)
@@ -143,8 +186,12 @@ public class VehicleController {
      */
     @DeleteMapping("/{id}/force")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> forceDeleteVehicle(@PathVariable @NonNull Long id) {
+    public ResponseEntity<ApiResponse<Map<String, Object>>> forceDeleteVehicle(
+            @PathVariable @NonNull Long id,
+            @AuthenticationPrincipal User user) {
         try {
+            // Validate ownership
+            vehicleService.validateOwnership(id, user.getId());
             Map<String, Object> result = vehicleService.forceDeleteVehicle(id);
             if ((Boolean) result.get("success")) {
                 String message = String.format("Vehicle deleted successfully. %d booking(s) cancelled, %d refund(s) processed.",
@@ -154,6 +201,9 @@ public class VehicleController {
             }
             return ResponseEntity.status(HttpStatus.NOT_FOUND)
                     .body(ApiResponse.error("Vehicle not found", (String) result.get("message")));
+        } catch (VehicleService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
         } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
                     .body(ApiResponse.error("Force delete failed", e.getMessage()));

@@ -35,6 +35,39 @@ public class BookingService {
 
     private static final BigDecimal TAX_RATE = new BigDecimal("0.18");
 
+    // Exception for access denied
+    public static class AccessDeniedException extends RuntimeException {
+        public AccessDeniedException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Validate that the booking belongs to a vehicle owned by the given admin
+     * @throws AccessDeniedException if booking doesn't belong to admin
+     */
+    public void validateOwnership(@NonNull Long bookingId, @NonNull Long adminId) {
+        Booking booking = bookingRepository.findById(bookingId)
+            .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+        
+        if (booking.getVehicle() == null || booking.getVehicle().getOwner() == null || 
+            !booking.getVehicle().getOwner().getId().equals(adminId)) {
+            throw new AccessDeniedException("Access denied: You do not own the vehicle for this booking");
+        }
+    }
+
+    /**
+     * Check if booking belongs to a vehicle owned by admin
+     * @return true if booking belongs to admin's vehicle, false otherwise
+     */
+    public boolean isBookingOwner(@NonNull Long bookingId, @NonNull Long adminId) {
+        return bookingRepository.findById(bookingId)
+            .map(booking -> booking.getVehicle() != null && 
+                             booking.getVehicle().getOwner() != null && 
+                             booking.getVehicle().getOwner().getId().equals(adminId))
+            .orElse(false);
+    }
+
     public BookingDTO createBooking(BookingDTO bookingDTO) {
         if (bookingDTO == null || bookingDTO.getUserId() == null || bookingDTO.getVehicleId() == null) {
             throw new IllegalArgumentException("Invalid booking data: missing required fields");
@@ -191,6 +224,24 @@ public class BookingService {
 
     public List<BookingDTO> getPendingBookings() {
         return bookingRepository.findByStatus(Booking.BookingStatus.PENDING).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    /**
+     * Get pending bookings for vehicles owned by a specific admin
+     */
+    public List<BookingDTO> getPendingBookingsByOwnerId(@NonNull Long adminId) {
+        return bookingRepository.findPendingBookingsByVehicleOwnerId(adminId).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    /**
+     * Get all bookings for vehicles owned by a specific admin
+     */
+    public List<BookingDTO> getBookingsByOwnerId(@NonNull Long adminId) {
+        return bookingRepository.findByVehicleOwnerId(adminId).stream()
                 .map(this::convertToDTO)
                 .collect(Collectors.toList());
     }

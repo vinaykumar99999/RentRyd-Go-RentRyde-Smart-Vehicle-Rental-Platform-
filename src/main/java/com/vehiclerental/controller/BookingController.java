@@ -9,7 +9,9 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.security.core.Authentication;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
@@ -76,15 +78,27 @@ public class BookingController {
     }
 
     @PutMapping("/{id}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<BookingDTO>> updateBookingStatus(
             @PathVariable @NonNull Long id,
-            @RequestParam String status) {
-        BookingDTO updatedBooking = bookingService.updateBookingStatus(id, status);
-        if (updatedBooking != null) {
-            return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));
+            @RequestParam String status,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            bookingService.validateOwnership(id, user.getId());
+            BookingDTO updatedBooking = bookingService.updateBookingStatus(id, status);
+            if (updatedBooking != null) {
+                return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found"));
+        } catch (BookingService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found"));
     }
 
     @DeleteMapping("/{id}")
@@ -98,28 +112,65 @@ public class BookingController {
 
     // Admin endpoints for booking approval
     @GetMapping("/pending")
-    public ResponseEntity<ApiResponse<List<BookingDTO>>> getPendingBookings() {
-        List<BookingDTO> bookings = bookingService.getPendingBookings();
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<BookingDTO>>> getPendingBookings(@AuthenticationPrincipal User user) {
+        // Return only pending bookings for vehicles owned by the current admin
+        List<BookingDTO> bookings = bookingService.getPendingBookingsByOwnerId(user.getId());
         return ResponseEntity.ok(ApiResponse.success("Pending bookings retrieved", bookings));
+    }
+    
+    // Get all bookings for admin's vehicles
+    @GetMapping("/admin/all")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllAdminBookings(@AuthenticationPrincipal User user) {
+        // Return all bookings for vehicles owned by the current admin
+        List<BookingDTO> bookings = bookingService.getBookingsByOwnerId(user.getId());
+        return ResponseEntity.ok(ApiResponse.success("Admin bookings retrieved", bookings));
     }
 
     @PostMapping("/{id}/approve")
-    public ResponseEntity<ApiResponse<BookingDTO>> approveBooking(@PathVariable @NonNull Long id) {
-        BookingDTO approved = bookingService.approveBooking(id);
-        if (approved != null) {
-            return ResponseEntity.ok(ApiResponse.success("Booking approved successfully", approved));
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<BookingDTO>> approveBooking(
+            @PathVariable @NonNull Long id,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            bookingService.validateOwnership(id, user.getId());
+            BookingDTO approved = bookingService.approveBooking(id);
+            if (approved != null) {
+                return ResponseEntity.ok(ApiResponse.success("Booking approved successfully", approved));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found or cannot be approved"));
+        } catch (BookingService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found or cannot be approved"));
     }
 
     @PostMapping("/{id}/decline")
-    public ResponseEntity<ApiResponse<BookingDTO>> declineBooking(@PathVariable @NonNull Long id) {
-        BookingDTO declined = bookingService.declineBooking(id);
-        if (declined != null) {
-            return ResponseEntity.ok(ApiResponse.success("Booking declined successfully", declined));
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<BookingDTO>> declineBooking(
+            @PathVariable @NonNull Long id,
+            @AuthenticationPrincipal User user) {
+        try {
+            // Validate ownership
+            bookingService.validateOwnership(id, user.getId());
+            BookingDTO declined = bookingService.declineBooking(id);
+            if (declined != null) {
+                return ResponseEntity.ok(ApiResponse.success("Booking declined successfully", declined));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found or cannot be declined"));
+        } catch (BookingService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
+        } catch (IllegalArgumentException e) {
+            return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+                    .body(ApiResponse.error("Invalid request", e.getMessage()));
         }
-        return ResponseEntity.status(HttpStatus.NOT_FOUND)
-                .body(ApiResponse.error("Booking not found", "Booking with id " + id + " not found or cannot be declined"));
     }
 }

@@ -40,6 +40,36 @@ public class VehicleService {
     @Autowired
     private PaymentService paymentService;
 
+    // Exception for access denied
+    public static class AccessDeniedException extends RuntimeException {
+        public AccessDeniedException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Validate that the vehicle belongs to the given admin
+     * @throws AccessDeniedException if vehicle doesn't belong to admin
+     */
+    public void validateOwnership(@NonNull Long vehicleId, @NonNull Long adminId) {
+        Vehicle vehicle = vehicleRepository.findById(vehicleId)
+            .orElseThrow(() -> new IllegalArgumentException("Vehicle not found"));
+        
+        if (vehicle.getOwner() == null || !vehicle.getOwner().getId().equals(adminId)) {
+            throw new AccessDeniedException("Access denied: You do not own this vehicle");
+        }
+    }
+
+    /**
+     * Check if vehicle belongs to admin
+     * @return true if vehicle belongs to admin, false otherwise
+     */
+    public boolean isVehicleOwner(@NonNull Long vehicleId, @NonNull Long adminId) {
+        return vehicleRepository.findById(vehicleId)
+            .map(vehicle -> vehicle.getOwner() != null && vehicle.getOwner().getId().equals(adminId))
+            .orElse(false);
+    }
+
     public List<VehicleDTO> getAllVehicles() {
         return vehicleRepository.findAll().stream()
                 .map(this::convertToDTO)

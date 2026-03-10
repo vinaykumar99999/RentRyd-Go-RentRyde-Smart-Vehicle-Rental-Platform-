@@ -14,6 +14,7 @@ import java.time.LocalDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import org.springframework.lang.NonNull;
 
 @Service
@@ -29,6 +30,56 @@ public class PaymentService {
 
     @Autowired
     private UserRepository userRepository;
+
+    // Exception for access denied
+    public static class AccessDeniedException extends RuntimeException {
+        public AccessDeniedException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Validate that the payment belongs to a vehicle owned by the given admin
+     * @throws AccessDeniedException if payment doesn't belong to admin
+     */
+    public void validateOwnership(@NonNull Long paymentId, @NonNull Long adminId) {
+        Payment payment = paymentRepository.findById(paymentId)
+            .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        
+        if (payment.getBooking() == null || payment.getBooking().getVehicle() == null || 
+            payment.getBooking().getVehicle().getOwner() == null || 
+            !payment.getBooking().getVehicle().getOwner().getId().equals(adminId)) {
+            throw new AccessDeniedException("Access denied: You do not own the vehicle for this payment");
+        }
+    }
+
+    /**
+     * Validate that the payment's booking belongs to a vehicle owned by the given admin
+     * @throws AccessDeniedException if payment doesn't belong to admin
+     */
+    public void validateOwnershipByBookingId(@NonNull Long bookingId, @NonNull Long adminId) {
+        Payment payment = paymentRepository.findByBookingId(bookingId)
+            .orElseThrow(() -> new IllegalArgumentException("Payment not found"));
+        
+        if (payment.getBooking() == null || payment.getBooking().getVehicle() == null || 
+            payment.getBooking().getVehicle().getOwner() == null || 
+            !payment.getBooking().getVehicle().getOwner().getId().equals(adminId)) {
+            throw new AccessDeniedException("Access denied: You do not own the vehicle for this payment");
+        }
+    }
+
+    /**
+     * Check if payment belongs to a vehicle owned by admin
+     * @return true if payment belongs to admin's vehicle, false otherwise
+     */
+    public boolean isPaymentOwner(@NonNull Long paymentId, @NonNull Long adminId) {
+        return paymentRepository.findById(paymentId)
+            .map(payment -> payment.getBooking() != null && 
+                             payment.getBooking().getVehicle() != null && 
+                             payment.getBooking().getVehicle().getOwner() != null && 
+                             payment.getBooking().getVehicle().getOwner().getId().equals(adminId))
+            .orElse(false);
+    }
 
 
     public PaymentDTO processPayment(@NonNull Long bookingId, String paymentMethod) {
@@ -119,6 +170,23 @@ public class PaymentService {
 
     public Optional<PaymentDTO> getPaymentById(@NonNull Long id) {
         return paymentRepository.findById(id).map(this::convertToDTO);
+    }
+    
+    /**
+     * Get all payments for vehicles owned by a specific admin
+     */
+    public List<PaymentDTO> getPaymentsByOwnerId(@NonNull Long adminId) {
+        return paymentRepository.findByVehicleOwnerId(adminId).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    /**
+     * Get payment by booking ID for a specific admin
+     */
+    public Optional<PaymentDTO> getPaymentByBookingIdAndOwnerId(@NonNull Long bookingId, @NonNull Long adminId) {
+        return paymentRepository.findByBookingIdAndVehicleOwnerId(bookingId, adminId)
+                .map(this::convertToDTO);
     }
 
     private PaymentDTO convertToDTO(@NonNull Payment payment) {
