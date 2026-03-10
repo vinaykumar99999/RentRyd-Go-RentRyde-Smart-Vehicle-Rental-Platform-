@@ -6,8 +6,11 @@ import com.vehiclerental.dto.PaymentDTO;
 import com.vehiclerental.model.User;
 import com.vehiclerental.service.AdminService;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
+import org.springframework.security.access.prepost.PreAuthorize;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
 import java.util.Map;
@@ -19,31 +22,42 @@ public class AdminController {
     private AdminService adminService;
 
     @GetMapping("/stats")
-    public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats() {
-        Map<String, Object> stats = adminService.getDashboardStats();
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<Map<String, Object>>> getDashboardStats(@AuthenticationPrincipal User user) {
+        Map<String, Object> stats = adminService.getDashboardStats(user.getId());
         return ResponseEntity.ok(ApiResponse.success("Dashboard statistics retrieved", stats));
     }
 
     @GetMapping("/bookings")
-    public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllBookings() {
-        List<BookingDTO> bookings = adminService.getAllBookings();
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllBookings(@AuthenticationPrincipal User user) {
+        List<BookingDTO> bookings = adminService.getAllBookings(user.getId());
         return ResponseEntity.ok(ApiResponse.success("All bookings retrieved", bookings));
     }
 
     @PutMapping("/bookings/{bookingId}/status")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<BookingDTO>> updateBookingStatus(
             @PathVariable @NonNull Long bookingId,
-            @RequestParam String status) {
-        BookingDTO updatedBooking = adminService.updateBookingStatus(bookingId, status);
-        if (updatedBooking != null) {
-            return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));
+            @RequestParam String status,
+            @AuthenticationPrincipal User user) {
+        try {
+            BookingDTO updatedBooking = adminService.updateBookingStatus(bookingId, status, user.getId());
+            if (updatedBooking != null) {
+                return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));
+            }
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.error("Booking not found", "Booking not found or you don't have permission to update it"));
+        } catch (AdminService.AccessDeniedException e) {
+            return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                    .body(ApiResponse.error("Access Denied", e.getMessage()));
         }
-        return ResponseEntity.badRequest().body(ApiResponse.error("Failed to update status", "Invalid booking ID or status"));
     }
 
     @GetMapping("/payments")
-    public ResponseEntity<ApiResponse<List<PaymentDTO>>> getAllPayments() {
-        List<PaymentDTO> payments = adminService.getAllPayments();
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<PaymentDTO>>> getAllPayments(@AuthenticationPrincipal User user) {
+        List<PaymentDTO> payments = adminService.getAllPayments(user.getId());
         return ResponseEntity.ok(ApiResponse.success("All payments retrieved", payments));
     }
 

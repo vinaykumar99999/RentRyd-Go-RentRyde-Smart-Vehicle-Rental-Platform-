@@ -1,5 +1,7 @@
 package com.vehiclerental.security;
 
+import com.vehiclerental.model.User;
+import com.vehiclerental.repository.UserRepository;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.GrantedAuthority;
@@ -20,6 +22,9 @@ import org.springframework.lang.NonNull;
 public class JwtAuthFilter extends OncePerRequestFilter {
     @Autowired
     private JwtTokenProvider tokenProvider;
+    
+    @Autowired
+    private UserRepository userRepository;
 
     @Override
     protected void doFilterInternal(@NonNull HttpServletRequest request, @NonNull HttpServletResponse response, 
@@ -37,8 +42,19 @@ public class JwtAuthFilter extends OncePerRequestFilter {
 
                 System.out.println("[JwtAuthFilter] Added authority: ROLE_" + role);
 
+                // Try to load the full User entity from database
+                // Fall back to email if user not found (for backwards compatibility)
+                User user = null;
+                try {
+                    user = userRepository.findByEmail(email).orElse(null);
+                } catch (Exception e) {
+                    System.err.println("[JwtAuthFilter] Error loading user: " + e.getMessage());
+                }
+                
+                // Use User entity if found, otherwise use email as principal
+                Object principal = (user != null) ? user : email;
                 UsernamePasswordAuthenticationToken authentication = 
-                    new UsernamePasswordAuthenticationToken(email, null, authorities);
+                    new UsernamePasswordAuthenticationToken(principal, null, authorities);
                 SecurityContextHolder.getContext().setAuthentication(authentication);
             } else {
                 System.out.println("[JwtAuthFilter] Token is null or invalid");

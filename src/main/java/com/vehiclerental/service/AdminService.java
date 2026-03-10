@@ -6,6 +6,7 @@ import com.vehiclerental.model.Booking;
 import com.vehiclerental.model.Notification;
 import com.vehiclerental.model.Payment;
 import com.vehiclerental.model.User;
+import com.vehiclerental.model.Vehicle;
 import com.vehiclerental.repository.BookingRepository;
 import com.vehiclerental.repository.PaymentRepository;
 import com.vehiclerental.repository.UserRepository;
@@ -41,29 +42,63 @@ public class AdminService {
     @Autowired
     private NotificationService notificationService;
 
-    public Map<String, Object> getDashboardStats() {
+    // Exception for access denied
+    public static class AccessDeniedException extends RuntimeException {
+        public AccessDeniedException(String message) {
+            super(message);
+        }
+    }
+
+    /**
+     * Validate that the booking belongs to a vehicle owned by the given admin
+     */
+    private void validateBookingOwnership(@NonNull Long bookingId, @NonNull Long adminId) {
+        Booking booking = bookingRepository.findById(bookingId)
+            .orElseThrow(() -> new IllegalArgumentException("Booking not found"));
+        
+        if (booking.getVehicle() == null || booking.getVehicle().getOwner() == null || 
+            !booking.getVehicle().getOwner().getId().equals(adminId)) {
+            throw new AccessDeniedException("Access denied: You do not own the vehicle for this booking");
+        }
+    }
+
+    public Map<String, Object> getDashboardStats(@NonNull Long adminId) {
         Map<String, Object> stats = new HashMap<>();
-        stats.put("totalUsers", userRepository.count());
-        stats.put("totalVehicles", vehicleRepository.count());
-        stats.put("totalBookings", bookingRepository.count());
-        stats.put("totalRevenue", calculateTotalRevenue());
-        stats.put("pendingBookings", bookingRepository.findByStatus(Booking.BookingStatus.PENDING).size());
-        stats.put("completedBookings", bookingRepository.findByStatus(Booking.BookingStatus.COMPLETED).size());
+        // Get stats only for vehicles owned by this admin
+        List<Vehicle> adminVehicles = vehicleRepository.findByOwnerId(adminId);
+        stats.put("totalVehicles", adminVehicles.size());
+        
+        // Get bookings for admin's vehicles
+        List<Booking> adminBookings = bookingRepository.findByVehicleOwnerId(adminId);
+        stats.put("totalBookings", adminBookings.size());
+        stats.put("pendingBookings", adminBookings.stream()
+            .filter(b -> b.getStatus() == Booking.BookingStatus.PENDING).count());
+        stats.put("completedBookings", adminBookings.stream()
+            .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED).count());
+        
+        // Calculate revenue from admin's bookings
+        BigDecimal totalRevenue = adminBookings.stream()
+            .filter(b -> b.getStatus() == Booking.BookingStatus.COMPLETED || b.getStatus() == Booking.BookingStatus.ACTIVE)
+            .map(b -> b.getTotalAmount() != null ? b.getTotalAmount() : BigDecimal.ZERO)
+            .reduce(BigDecimal.ZERO, BigDecimal::add);
+        stats.put("totalRevenue", totalRevenue);
+        
         return stats;
     }
 
-    public List<BookingDTO> getAllBookings() {
-        return bookingRepository.findAll().stream()
+    public List<BookingDTO> getAllBookings(@NonNull Long adminId) {
+        // Return only bookings for vehicles owned by this admin
+        return bookingRepository.findByVehicleOwnerId(adminId).stream()
                 .filter(booking -> booking != null)
-                .map(booking -> {
-                    if (booking == null) return null;
-                    return bookingService.convertToDTO(booking);
-                })
+                .map(booking -> bookingService.convertToDTO(booking))
                 .filter(dto -> dto != null)
                 .collect(Collectors.toList());
     }
 
-    public BookingDTO updateBookingStatus(@NonNull Long bookingId, String status) {
+    public BookingDTO updateBookingStatus(@NonNull Long bookingId, String status, @NonNull Long adminId) {
+        // Validate ownership first
+        validateBookingOwnership(bookingId, adminId);
+        
         Optional<Booking> bookingOptional = bookingRepository.findById(bookingId);
         if (bookingOptional.isEmpty()) {
             return null;
@@ -105,8 +140,9 @@ public class AdminService {
         }
     }
 
-    public List<PaymentDTO> getAllPayments() {
-        List<Payment> payments = paymentRepository.findAll();
+    public List<PaymentDTO> getAllPayments(@NonNull Long adminId) {
+        // Return only payments for bookings of vehicles owned by this admin
+        List<Payment> payments = paymentRepository.findByVehicleOwnerId(adminId);
         // Initialize lazy associations to avoid LazyInitializationException
         for (Payment payment : payments) {
             if (payment.getBooking() != null) {
