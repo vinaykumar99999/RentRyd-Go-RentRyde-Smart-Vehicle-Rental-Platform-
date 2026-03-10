@@ -64,6 +64,10 @@ public class AdminService {
 
     public Map<String, Object> getDashboardStats(@NonNull Long adminId) {
         Map<String, Object> stats = new HashMap<>();
+        
+        // Total users - always show for admins
+        stats.put("totalUsers", userRepository.count());
+        
         // Get stats only for vehicles owned by this admin
         List<Vehicle> adminVehicles = vehicleRepository.findByOwnerId(adminId);
         stats.put("totalVehicles", adminVehicles.size());
