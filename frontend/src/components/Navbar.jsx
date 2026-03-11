@@ -26,12 +26,23 @@ const Navbar = () => {
     const fetchUnreadCount = async () => {
       if (isAuthenticated && user) {
         try {
+          console.log('[DEBUG] Fetching unread notification count...');
           const response = await notificationApi.getUnreadCount();
-          if (response.data && response.data.count !== undefined) {
-            setUnreadCount(response.data.count);
+          console.log('[DEBUG] Full response:', response);
+          console.log('[DEBUG] Response data:', response.data);
+          
+          // Handle different response structures
+          let count = 0;
+          if (response.data && response.data.data && typeof response.data.data.count === 'number') {
+            count = response.data.data.count;
+          } else if (response.data && typeof response.data.count === 'number') {
+            count = response.data.count;
           }
+          
+          console.log('[DEBUG] Unread count:', count);
+          setUnreadCount(count);
         } catch (error) {
-          console.error('Error fetching unread count:', error);
+          console.error('[DEBUG] Error fetching unread count:', error);
         }
       }
     };
