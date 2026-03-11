@@ -15,8 +15,12 @@ api.interceptors.request.use(
     const token = localStorage.getItem('authToken');
     if (token) {
       config.headers.Authorization = `Bearer ${token}`;
+      console.log('[DEBUG] Token attached to request:', config.url, 'Token:', token.substring(0, 20) + '...');
+    } else {
+      console.log('[DEBUG] No token found for request:', config.url);
+      console.log('[DEBUG] Available localStorage keys:', Object.keys(localStorage));
     }
-    console.log('[v0] Making request to:', config.baseURL + config.url);
+    console.log('[DEBUG] Making request to:', config.baseURL + config.url);
     return config;
   },
   (error) => Promise.reject(error)

@@ -44,6 +44,11 @@ public class AdminController {
             @RequestParam String status,
             @AuthenticationPrincipal User user) {
         try {
+            // Check if user is Super Admin - they cannot modify bookings
+            if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(ApiResponse.error("Access Denied", "Super Admin cannot modify bookings"));
+            }
             BookingDTO updatedBooking = adminService.updateBookingStatus(bookingId, status, user.getId(), false);
             if (updatedBooking != null) {
                 return ResponseEntity.ok(ApiResponse.success("Booking status updated", updatedBooking));

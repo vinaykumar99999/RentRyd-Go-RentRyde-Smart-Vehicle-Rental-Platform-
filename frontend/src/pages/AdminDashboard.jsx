@@ -25,9 +25,10 @@ const AdminDashboard = () => {
   const currentUser = authService.getUser();
   console.log('[AdminDashboard] Current user:', currentUser);
   const isSuperAdmin = currentUser?.role === 'SUPER_ADMIN';
-  const isAdmin = currentUser?.role === 'ADMIN' || isSuperAdmin;
+  const isAdmin = currentUser?.role === 'ADMIN' || currentUser?.role === 'ADMIN_VEHICLE_OWNER';
+  const canManageBookings = isAdmin && !isSuperAdmin; // Only admins (not super admin) can approve/reject
 
-  console.log('[AdminDashboard] isSuperAdmin:', isSuperAdmin, 'isAdmin:', isAdmin);
+  console.log('[AdminDashboard] isSuperAdmin:', isSuperAdmin, 'isAdmin:', isAdmin, 'canManageBookings:', canManageBookings);
 
   useEffect(() => {
     fetchStats();
@@ -355,7 +356,9 @@ const AdminDashboard = () => {
       {/* Pending Booking Requests */}
       <div className="card mb-8">
         <div className="flex justify-between items-center mb-4">
-          <h3 className="text-xl font-bold">Pending Booking Requests</h3>
+          <h3 className="text-xl font-bold">
+            {isSuperAdmin ? 'All Pending Bookings (View Only)' : 'Pending Booking Requests'}
+          </h3>
           <span className="bg-yellow-100 text-yellow-800 px-3 py-1 rounded-full text-sm font-medium">
             {pendingBookings.length} pending
           </span>
@@ -401,22 +404,26 @@ const AdminDashboard = () => {
                         </span>
                       </td>
                       <td className="py-3 px-4">
-                        <div className="flex gap-2">
-                          <button
-                            onClick={() => handleApprove(booking.id)}
-                            disabled={processing === booking.id}
-                            className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 text-sm"
-                          >
-                            {processing === booking.id ? 'Processing...' : 'Approve'}
-                          </button>
-                          <button
-                            onClick={() => handleDecline(booking.id)}
-                            disabled={processing === booking.id}
-                            className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 text-sm"
-                          >
-                            Decline
-                          </button>
-                        </div>
+                        {canManageBookings ? (
+                          <div className="flex gap-2">
+                            <button
+                              onClick={() => handleApprove(booking.id)}
+                              disabled={processing === booking.id}
+                              className="px-3 py-1 bg-green-600 text-white rounded hover:bg-green-700 disabled:opacity-50 text-sm"
+                            >
+                              {processing === booking.id ? 'Processing...' : 'Approve'}
+                            </button>
+                            <button
+                              onClick={() => handleDecline(booking.id)}
+                              disabled={processing === booking.id}
+                              className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 disabled:opacity-50 text-sm"
+                            >
+                              Decline
+                            </button>
+                          </div>
+                        ) : (
+                          <span className="text-gray-500 text-sm">View Only</span>
+                        )}
                       </td>
                     </tr>
                     {viewingCustomerId === booking.userId && customerHistory && (
@@ -478,7 +485,9 @@ const AdminDashboard = () => {
       {showAllBookings && (
         <div className="card mb-8">
           <div className="flex justify-between items-center mb-4">
-            <h3 className="text-xl font-bold">All Bookings</h3>
+            <h3 className="text-xl font-bold">
+              {isSuperAdmin ? 'All Platform Bookings (View Only)' : 'All Bookings'}
+            </h3>
             <span className="bg-blue-100 text-blue-800 px-3 py-1 rounded-full text-sm font-medium">
               {allBookings.length} bookings
             </span>
@@ -518,18 +527,24 @@ const AdminDashboard = () => {
                         </span>
                       </td>
                       <td className="py-3 px-2">
-                        <select
-                          value={booking.status}
-                          onChange={(e) => handleUpdateBookingStatus(booking.id, e.target.value)}
-                          disabled={processing === `status_${booking.id}`}
-                          className="px-2 py-1 border rounded text-sm disabled:opacity-50"
-                        >
-                          <option value="PENDING">PENDING</option>
-                          <option value="CONFIRMED">CONFIRMED</option>
-                          <option value="ACTIVE">ACTIVE</option>
-                          <option value="COMPLETED">COMPLETED</option>
-                          <option value="CANCELLED">CANCELLED</option>
-                        </select>
+                        {canManageBookings ? (
+                          <select
+                            value={booking.status}
+                            onChange={(e) => handleUpdateBookingStatus(booking.id, e.target.value)}
+                            disabled={processing === `status_${booking.id}`}
+                            className="px-2 py-1 border rounded text-sm disabled:opacity-50"
+                          >
+                            <option value="PENDING">PENDING</option>
+                            <option value="CONFIRMED">CONFIRMED</option>
+                            <option value="ACTIVE">ACTIVE</option>
+                            <option value="COMPLETED">COMPLETED</option>
+                            <option value="CANCELLED">CANCELLED</option>
+                          </select>
+                        ) : (
+                          <span className={`px-2 py-1 rounded text-xs ${getStatusBadge(booking.status)}`}>
+                            {booking.status}
+                          </span>
+                        )}
                       </td>
                     </tr>
                   ))}

@@ -49,6 +49,9 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/vehicles/**").permitAll()
                 // Temporarily allow admin-request endpoint for testing
                 .requestMatchers("/api/notifications/admin-request").authenticated()
+                // Allow /bookings GET for all authenticated users
+                .requestMatchers(HttpMethod.GET, "/bookings").authenticated()
+                .requestMatchers("/bookings/**").authenticated()
                 .requestMatchers(HttpMethod.PUT, "/vehicles/{id}/status").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.PUT, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
                 .requestMatchers(HttpMethod.POST, "/vehicles/**").hasAnyRole("ADMIN", "ADMIN_VEHICLE_OWNER", "SUPER_ADMIN")
@@ -57,7 +60,6 @@ public class SecurityConfig {
                 .requestMatchers("/uploads/**").permitAll()
                 .requestMatchers("/api/upload/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
                 .requestMatchers("/admin/**").hasAnyRole("ADMIN", "SUPER_ADMIN")
-                .requestMatchers("/bookings/**").authenticated()
                 .requestMatchers("/payments/**").authenticated()
                 .requestMatchers("/api/notifications/**").authenticated()
                 .anyRequest().authenticated()

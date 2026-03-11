@@ -31,6 +31,8 @@ public class JwtAuthFilter extends OncePerRequestFilter {
                                    @NonNull FilterChain filterChain) throws ServletException, IOException {
         try {
             String token = extractTokenFromRequest(request);
+            System.out.println("[JwtAuthFilter] Token extracted: " + (token != null ? "yes" : "no"));
+            
             if (token != null && tokenProvider.validateToken(token)) {
                 String email = tokenProvider.getEmailFromToken(token);
                 String role = tokenProvider.getRoleFromToken(token);

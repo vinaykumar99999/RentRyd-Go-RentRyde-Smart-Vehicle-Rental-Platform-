@@ -11,7 +11,7 @@ const Home = () => {
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
-    // Refresh auth state when location changes (after login/register)
+    // Refresh auth state when locations changes (after login/register)
     setIsAuthenticated(authService.isAuthenticated());
     setUser(authService.getUser());
     fetchVehicles();

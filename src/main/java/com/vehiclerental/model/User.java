@@ -53,6 +53,11 @@ public class User {
         updatedAt = LocalDateTime.now();
     }
 
+    // Required by Spring Security for authentication
+    public String getUsername() {
+        return email;
+    }
+
     public enum UserRole {
         CUSTOMER, ADMIN, ADMIN_VEHICLE_OWNER, SUPER_ADMIN
     }

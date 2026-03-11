@@ -42,6 +42,7 @@ const Navbar = () => {
                 {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
                   <Link to="/admin/dashboard" className="hover:text-blue-200">Admin</Link>
                 )}
+                <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
                 <span className="text-blue-200">{user?.email}</span>
                 <button
@@ -82,6 +83,7 @@ const Navbar = () => {
                 {(user?.role === 'ADMIN' || user?.role === 'SUPER_ADMIN') && (
                   <Link to="/admin/dashboard" className="hover:text-blue-200">Admin</Link>
                 )}
+                <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
                 <button
                   onClick={handleLogout}

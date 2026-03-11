@@ -13,6 +13,7 @@ import java.time.LocalDateTime;
 public class BookingDTO {
     private Long id;
     private Long userId;
+    private String userName;  // Customer name for admin/super admin views
     private Long vehicleId;
     private String vehicleName;
     private LocalDate startDate;

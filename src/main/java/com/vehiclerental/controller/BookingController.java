@@ -51,11 +51,16 @@ public class BookingController {
             
             // Find user by email from database
             User user = userRepository.findByEmail(email)
-                    .orElseThrow(() -> new IllegalStateException("User not found"));
+                    .orElse(null);
+            
+            // If user not found, return empty list
+            if (user == null) {
+                return ResponseEntity.ok(ApiResponse.success("Bookings retrieved", List.of()));
+            }
             
             List<BookingDTO> bookings = bookingService.getBookingsByUserId(Objects.requireNonNull(user.getId()));
             return ResponseEntity.ok(ApiResponse.success("Bookings retrieved", bookings));
-        } catch (IllegalStateException e) {
+        } catch (Exception e) {
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED)
                     .body(ApiResponse.error("Unauthorized", e.getMessage()));
         }
@@ -78,12 +83,17 @@ public class BookingController {
     }
 
     @PutMapping("/{id}/status")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<BookingDTO>> updateBookingStatus(
             @PathVariable @NonNull Long id,
             @RequestParam String status,
             @AuthenticationPrincipal User user) {
         try {
+            // Check if user is Super Admin - they cannot modify bookings
+            if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(ApiResponse.error("Access Denied", "Super Admin cannot modify booking status"));
+            }
             // Validate ownership
             bookingService.validateOwnership(id, user.getId());
             BookingDTO updatedBooking = bookingService.updateBookingStatus(id, status);
@@ -114,8 +124,15 @@ public class BookingController {
     @GetMapping("/pending")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<BookingDTO>>> getPendingBookings(@AuthenticationPrincipal User user) {
-        // Return only pending bookings for vehicles owned by the current admin
-        List<BookingDTO> bookings = bookingService.getPendingBookingsByOwnerId(user.getId());
+        List<BookingDTO> bookings;
+        
+        // Check if user is Super Admin - return all pending bookings (view only)
+        if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+            bookings = bookingService.getAllPendingBookings();
+        } else {
+            // Return only pending bookings for vehicles owned by the current admin
+            bookings = bookingService.getPendingBookingsByOwnerId(user.getId());
+        }
         return ResponseEntity.ok(ApiResponse.success("Pending bookings retrieved", bookings));
     }
     
@@ -123,17 +140,29 @@ public class BookingController {
     @GetMapping("/admin/all")
     @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
     public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllAdminBookings(@AuthenticationPrincipal User user) {
-        // Return all bookings for vehicles owned by the current admin
-        List<BookingDTO> bookings = bookingService.getBookingsByOwnerId(user.getId());
+        List<BookingDTO> bookings;
+        
+        // Check if user is Super Admin - return all bookings (view only)
+        if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+            bookings = bookingService.getAllBookings();
+        } else {
+            // Return all bookings for vehicles owned by the current admin
+            bookings = bookingService.getBookingsByOwnerId(user.getId());
+        }
         return ResponseEntity.ok(ApiResponse.success("Admin bookings retrieved", bookings));
     }
 
     @PostMapping("/{id}/approve")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<BookingDTO>> approveBooking(
             @PathVariable @NonNull Long id,
             @AuthenticationPrincipal User user) {
         try {
+            // Check if user is Super Admin - they cannot approve bookings
+            if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(ApiResponse.error("Access Denied", "Super Admin cannot approve bookings"));
+            }
             // Validate ownership
             bookingService.validateOwnership(id, user.getId());
             BookingDTO approved = bookingService.approveBooking(id);
@@ -152,11 +181,16 @@ public class BookingController {
     }
 
     @PostMapping("/{id}/decline")
-    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER', 'SUPER_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN', 'ADMIN_VEHICLE_OWNER')")
     public ResponseEntity<ApiResponse<BookingDTO>> declineBooking(
             @PathVariable @NonNull Long id,
             @AuthenticationPrincipal User user) {
         try {
+            // Check if user is Super Admin - they cannot decline bookings
+            if (user.getRole() == User.UserRole.SUPER_ADMIN) {
+                return ResponseEntity.status(HttpStatus.FORBIDDEN)
+                        .body(ApiResponse.error("Access Denied", "Super Admin cannot decline bookings"));
+            }
             // Validate ownership
             bookingService.validateOwnership(id, user.getId());
             BookingDTO declined = bookingService.declineBooking(id);

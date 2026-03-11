@@ -236,6 +236,15 @@ public class BookingService {
     }
     
     /**
+     * Get all pending bookings (for Super Admin)
+     */
+    public List<BookingDTO> getAllPendingBookings() {
+        return bookingRepository.findByStatus(Booking.BookingStatus.PENDING).stream()
+                .map(this::convertToDTO)
+                .collect(Collectors.toList());
+    }
+    
+    /**
      * Get pending bookings for vehicles owned by a specific admin
      */
     public List<BookingDTO> getPendingBookingsByOwnerId(@NonNull Long adminId) {
@@ -351,9 +360,26 @@ public class BookingService {
     }
 
     public BookingDTO convertToDTO(@NonNull Booking booking) {
+        // Build user name from first and last name
+        String userName = "";
+        if (booking.getUser() != null) {
+            String firstName = booking.getUser().getFirstName();
+            String lastName = booking.getUser().getLastName();
+            if (firstName != null && !firstName.isEmpty()) {
+                userName = firstName;
+                if (lastName != null && !lastName.isEmpty()) {
+                    userName += " " + lastName;
+                }
+            }
+            if (userName.isEmpty()) {
+                userName = booking.getUser().getEmail(); // Fallback to email
+            }
+        }
+        
         return new BookingDTO(
                 booking.getId(),
                 booking.getUser().getId(),
+                userName,
                 booking.getVehicle().getId(),
                 booking.getVehicle().getName(),
                 booking.getStartDate(),
