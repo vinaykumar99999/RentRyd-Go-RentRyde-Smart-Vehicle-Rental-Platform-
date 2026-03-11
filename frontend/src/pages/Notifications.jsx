@@ -71,6 +71,8 @@ const Notifications = () => {
         ));
         setSuccessMessage('Notification marked as read');
         setTimeout(() => setSuccessMessage(''), 3000);
+        // Trigger navbar badge refresh
+        localStorage.setItem('notificationsRead', Date.now().toString());
       } else {
         setError(response.data?.message || 'Failed to mark notification as read');
       }
@@ -87,6 +89,8 @@ const Notifications = () => {
         setNotifications(notifications.map(notif => ({ ...notif, isRead: true })));
         setSuccessMessage('All notifications marked as read');
         setTimeout(() => setSuccessMessage(''), 3000);
+        // Trigger navbar badge refresh
+        localStorage.setItem('notificationsRead', Date.now().toString());
       } else {
         setError(response.data?.message || 'Failed to mark all as read');
       }
@@ -103,6 +107,8 @@ const Notifications = () => {
         setNotifications(notifications.filter(notif => notif.id !== notificationId));
         setSuccessMessage('Notification deleted');
         setTimeout(() => setSuccessMessage(''), 3000);
+        // Trigger navbar badge refresh
+        localStorage.setItem('notificationsRead', Date.now().toString());
       } else {
         setError(response.data?.message || 'Failed to delete notification');
       }
@@ -122,6 +128,8 @@ const Notifications = () => {
         // Refresh notifications to see updated status
         await fetchNotifications();
         setTimeout(() => setSuccessMessage(''), 3000);
+        // Trigger navbar badge refresh
+        localStorage.setItem('notificationsRead', Date.now().toString());
       } else {
         setError(response.data?.message || 'Failed to approve request');
       }
@@ -143,6 +151,8 @@ const Notifications = () => {
         // Refresh notifications to see updated status
         await fetchNotifications();
         setTimeout(() => setSuccessMessage(''), 3000);
+        // Trigger navbar badge refresh
+        localStorage.setItem('notificationsRead', Date.now().toString());
       } else {
         setError(response.data?.message || 'Failed to decline request');
       }

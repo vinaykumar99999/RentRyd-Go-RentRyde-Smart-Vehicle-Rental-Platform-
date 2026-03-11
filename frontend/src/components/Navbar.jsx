@@ -1,12 +1,14 @@
 import React, { useState, useEffect } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import authService from '../services/auth';
+import { notificationApi } from '../services/api';
 
 const Navbar = () => {
   const [isOpen, setIsOpen] = useState(false);
   const navigate = useNavigate();
   const [user, setUser] = useState(null);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   // Update auth state when component mounts or when navigating
   useEffect(() => {
@@ -18,6 +20,49 @@ const Navbar = () => {
     // Check on mount and when the component becomes visible
     updateAuth();
   }, []);
+
+  // Fetch unread notification count
+  useEffect(() => {
+    const fetchUnreadCount = async () => {
+      if (isAuthenticated && user) {
+        try {
+          const response = await notificationApi.getUnreadCount();
+          if (response.data && response.data.count !== undefined) {
+            setUnreadCount(response.data.count);
+          }
+        } catch (error) {
+          console.error('Error fetching unread count:', error);
+        }
+      }
+    };
+
+    fetchUnreadCount();
+
+    // Poll for new notifications every 10 seconds
+    const interval = setInterval(fetchUnreadCount, 10000);
+    
+    // Listen for storage events (e.g., when notifications are read)
+    const handleStorageChange = (e) => {
+      if (e.key === 'notificationsRead') {
+        fetchUnreadCount();
+        localStorage.removeItem('notificationsRead');
+      }
+    };
+    
+    // Also refresh when user focuses on the window (comes back to tab)
+    const handleFocus = () => {
+      fetchUnreadCount();
+    };
+    
+    window.addEventListener('storage', handleStorageChange);
+    window.addEventListener('focus', handleFocus);
+    
+    return () => {
+      clearInterval(interval);
+      window.removeEventListener('storage', handleStorageChange);
+      window.removeEventListener('focus', handleFocus);
+    };
+  }, [isAuthenticated, user]);
 
   const handleLogout = () => {
     authService.logout();
@@ -46,7 +91,16 @@ const Navbar = () => {
                 {user?.role === 'CUSTOMER' && (
                   <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 )}
-                <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
+                <Link to="/notifications" className="relative hover:text-blue-200">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                </Link>
                 <span className="text-blue-200">{user?.email}</span>
                 <button
                   onClick={handleLogout}
@@ -90,7 +144,17 @@ const Navbar = () => {
                 {user?.role === 'CUSTOMER' && (
                   <Link to="/my-bookings" className="hover:text-blue-200">My Bookings</Link>
                 )}
-                <Link to="/notifications" className="hover:text-blue-200">Notifications</Link>
+                <Link to="/notifications" className="relative hover:text-blue-200 flex items-center">
+                  <svg xmlns="http://www.w3.org/2000/svg" className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9" />
+                  </svg>
+                  {unreadCount > 0 && (
+                    <span className="absolute -top-2 -right-2 bg-red-500 text-white text-xs font-bold rounded-full h-5 w-5 flex items-center justify-center ml-1">
+                      {unreadCount > 99 ? '99+' : unreadCount}
+                    </span>
+                  )}
+                  <span className="ml-1">Notifications</span>
+                </Link>
                 <button
                   onClick={handleLogout}
                   className="bg-red-600 px-4 py-2 rounded hover:bg-red-700 text-left"
