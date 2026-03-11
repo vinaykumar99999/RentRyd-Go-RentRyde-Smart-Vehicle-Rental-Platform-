@@ -10,7 +10,8 @@ const Register = () => {
     email: '',
     password: '',
     phone: '',
-    address: ''
+    address: '',
+    role: 'CUSTOMER' // Default to CUSTOMER
   });
   const [error, setError] = useState('');
   const [loading, setLoading] = useState(false);
@@ -41,12 +42,18 @@ const Register = () => {
         formData.firstName,
         formData.lastName,
         formData.phone,
-        formData.address
+        formData.address,
+        formData.role
       );
       const { data } = response;
       
       if (data.success) {
         authService.setAuthData(data.token, data);
+        
+        // If vehicle owner selected, show a message about pending approval
+        if (formData.role === 'VEHICLE_OWNER') {
+          alert('Your account has been created! Your request to become a Vehicle Owner has been submitted and is pending approval. You will be notified once a Super Admin reviews your request.');
+        }
         window.location.href = '/home';
       } else {
         setError(data.message || 'Registration failed');
@@ -81,8 +88,59 @@ const Register = () => {
 
           <form onSubmit={handleSubmit} className="space-y-4">
             <div>
-              <p className="text-gray-600 text-sm">Creating a customer account to rent vehicles</p>
+              <p className="text-gray-600 text-sm">Select your account type</p>
             </div>
+
+            <div className="grid grid-cols-2 gap-4">
+              <label className={`cursor-pointer border-2 rounded-xl p-4 transition-all ${
+                formData.role === 'CUSTOMER' 
+                  ? 'border-blue-500 bg-blue-50' 
+                  : 'border-gray-200 hover:border-gray-300'
+              }`}>
+                <input
+                  type="radio"
+                  name="role"
+                  value="CUSTOMER"
+                  checked={formData.role === 'CUSTOMER'}
+                  onChange={handleChange}
+                  className="hidden"
+                />
+                <div className="text-center">
+                  <div className="text-2xl mb-1">👤</div>
+                  <p className="font-semibold text-gray-800">Customer</p>
+                  <p className="text-xs text-gray-500 mt-1">Browse & rent vehicles</p>
+                </div>
+              </label>
+              
+              <label className={`cursor-pointer border-2 rounded-xl p-4 transition-all ${
+                formData.role === 'VEHICLE_OWNER' 
+                  ? 'border-blue-500 bg-blue-50' 
+                  : 'border-gray-200 hover:border-gray-300'
+              }`}>
+                <input
+                  type="radio"
+                  name="role"
+                  value="VEHICLE_OWNER"
+                  checked={formData.role === 'VEHICLE_OWNER'}
+                  onChange={handleChange}
+                  className="hidden"
+                />
+                <div className="text-center">
+                  <div className="text-2xl mb-1">🚗</div>
+                  <p className="font-semibold text-gray-800">Vehicle Owner</p>
+                  <p className="text-xs text-gray-500 mt-1">List & manage vehicles</p>
+                </div>
+              </label>
+            </div>
+
+            {formData.role === 'VEHICLE_OWNER' && (
+              <div className="p-3 bg-amber-50 border border-amber-200 rounded-xl">
+                <p className="text-amber-700 text-sm">
+                  📋 Your request to become a Vehicle Owner will be sent to the Super Admin for approval. 
+                  You'll be able to list vehicles after your request is approved.
+                </p>
+              </div>
+            )}
 
             <div className="grid grid-cols-2 gap-4">
               <div>

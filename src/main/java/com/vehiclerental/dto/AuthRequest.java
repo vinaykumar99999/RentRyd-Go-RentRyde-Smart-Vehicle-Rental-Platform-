@@ -23,4 +23,8 @@ public class AuthRequest {
     private String lastName;
     private String phone;
     private String address;
+    
+    // Role field: "CUSTOMER" or "VEHICLE_OWNER"
+    // If VEHICLE_OWNER is selected, an admin request will be created
+    private String role;
 }

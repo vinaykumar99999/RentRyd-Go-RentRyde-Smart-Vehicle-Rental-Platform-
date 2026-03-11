@@ -1,14 +1,15 @@
 import api from './api';
 
 export const authService = {
-  register: (email, password, firstName, lastName, phone, address) => {
+  register: (email, password, firstName, lastName, phone, address, role) => {
     return api.post('/auth/register', {
       email,
       password,
       firstName,
       lastName,
       phone,
-      address
+      address,
+      role
     });
   },
 

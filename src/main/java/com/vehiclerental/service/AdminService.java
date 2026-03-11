@@ -529,7 +529,7 @@ public class AdminService {
                 notificationService.createNotificationWithDetails(
                     requestingUserId,
                     "Admin Request Declined",
-                    "Your request to become an admin has been declined. Please contact support for more information.",
+                    "Your request to become a Vehicle Owner has been declined. You may submit another request later.",
                     Notification.NotificationType.ADMIN_REQUEST_DECLINED,
                     null,
                     null,
