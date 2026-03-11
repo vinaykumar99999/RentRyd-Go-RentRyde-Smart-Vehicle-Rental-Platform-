@@ -42,6 +42,31 @@ public class BookingController {
         }
     }
 
+    @GetMapping("/my")
+    public ResponseEntity<ApiResponse<List<BookingDTO>>> getMyBookings(@AuthenticationPrincipal User user) {
+        try {
+            // Get bookings for the logged-in customer
+            List<BookingDTO> bookings = bookingService.getBookingsByUserId(user.getId());
+            return ResponseEntity.ok(ApiResponse.success("My bookings retrieved", bookings));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Error", e.getMessage()));
+        }
+    }
+    
+    @GetMapping("/all")
+    @PreAuthorize("hasRole('SUPER_ADMIN')")
+    public ResponseEntity<ApiResponse<List<BookingDTO>>> getAllBookingsSuperAdmin() {
+        try {
+            // Super Admin sees ALL bookings
+            List<BookingDTO> bookings = bookingService.getAllBookings();
+            return ResponseEntity.ok(ApiResponse.success("All bookings retrieved", bookings));
+        } catch (Exception e) {
+            return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+                    .body(ApiResponse.error("Error", e.getMessage()));
+        }
+    }
+
     @GetMapping
     public ResponseEntity<ApiResponse<List<BookingDTO>>> getMyBookings() {
         try {

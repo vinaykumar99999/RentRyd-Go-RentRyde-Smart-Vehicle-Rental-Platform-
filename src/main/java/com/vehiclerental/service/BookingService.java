@@ -376,12 +376,32 @@ public class BookingService {
             }
         }
         
+        // Build owner name (vehicle owner admin)
+        Long ownerId = null;
+        String ownerName = null;
+        if (booking.getVehicle() != null && booking.getVehicle().getOwner() != null) {
+            ownerId = booking.getVehicle().getOwner().getId();
+            String firstName = booking.getVehicle().getOwner().getFirstName();
+            String lastName = booking.getVehicle().getOwner().getLastName();
+            if (firstName != null && !firstName.isEmpty()) {
+                ownerName = firstName;
+                if (lastName != null && !lastName.isEmpty()) {
+                    ownerName += " " + lastName;
+                }
+            }
+            if (ownerName == null || ownerName.isEmpty()) {
+                ownerName = booking.getVehicle().getOwner().getEmail(); // Fallback to email
+            }
+        }
+        
         return new BookingDTO(
                 booking.getId(),
                 booking.getUser().getId(),
                 userName,
                 booking.getVehicle().getId(),
                 booking.getVehicle().getName(),
+                ownerId,
+                ownerName,
                 booking.getStartDate(),
                 booking.getEndDate(),
                 booking.getPickupLocation(),

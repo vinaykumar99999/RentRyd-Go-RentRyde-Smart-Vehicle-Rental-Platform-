@@ -7,6 +7,7 @@ C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\r
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\VehicleRentalApplication.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\repository\BookingRepository.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\service\PaymentService.java
+C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\security\CustomUserDetails.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\config\SecurityConfig.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\dto\PaymentDTO.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\controller\HealthController.java
@@ -26,6 +27,7 @@ C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\c
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\security\JwtAuthFilter.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\dto\AuthRequest.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\service\BookingService.java
+C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\config\CustomUserDetailsArgumentResolver.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\dto\AuthResponse.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\controller\PaymentController.java
 C:\Users\vinay\OneDrive\Documents\vs code\VRMS\src\main\java\com\vehiclerental\dto\NotificationDTO.java

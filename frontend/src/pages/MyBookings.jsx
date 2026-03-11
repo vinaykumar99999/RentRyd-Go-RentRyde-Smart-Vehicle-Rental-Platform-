@@ -7,6 +7,7 @@ const MyBookings = () => {
   const [bookings, setBookings] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [cancellingId, setCancellingId] = useState(null);
   
   // Get user from auth service
   const user = authService.getUser();
@@ -61,13 +62,13 @@ const MyBookings = () => {
       console.log('[MyBookings] User role:', currentUser?.role);
       
       // Determine the correct endpoint based on user role
-      let endpoint = '/bookings';
+      let endpoint = '/bookings/my';
       if (currentUser?.role === 'ADMIN' || currentUser?.role === 'ADMIN_VEHICLE_OWNER') {
         // Admin should see bookings for their vehicles
         endpoint = '/bookings/admin/all';
       } else if (currentUser?.role === 'SUPER_ADMIN') {
         // Super Admin should see all bookings
-        endpoint = '/admin/bookings';
+        endpoint = '/bookings/all';
       }
       
       console.log('[MyBookings] Fetching from endpoint:', endpoint);
@@ -112,15 +113,23 @@ const MyBookings = () => {
       return;
     }
 
+    setCancellingId(bookingId);
     try {
       const response = await api.delete(`/bookings/${bookingId}`);
       if (response.data.success) {
         setBookings(bookings.map(b => 
           b.id === bookingId ? { ...b, status: 'CANCELLED' } : b
         ));
+        alert('Booking cancelled successfully');
+      } else {
+        alert(response.data.message || 'Failed to cancel booking');
       }
     } catch (err) {
-      alert('Failed to cancel booking');
+      console.error('Cancel booking error:', err);
+      const errorMsg = err.response?.data?.message || 'Failed to cancel booking. Please try again.';
+      alert('Error: ' + errorMsg);
+    } finally {
+      setCancellingId(null);
     }
   };
 
@@ -165,6 +174,13 @@ const MyBookings = () => {
                     <p className="font-semibold">{booking.userName || `User #${booking.userId}`}</p>
                   </div>
                 )}
+                {/* Show owner admin name for Super Admin */}
+                {userRole === 'SUPER_ADMIN' && (
+                  <div>
+                    <p className="text-gray-600 text-sm">Owner Admin</p>
+                    <p className="font-semibold">{booking.ownerName || (booking.ownerId ? `Admin #${booking.ownerId}` : 'N/A')}</p>
+                  </div>
+                )}
                 <div>
                   <p className="text-gray-600 text-sm">Vehicle</p>
                   <p className="font-semibold">{booking.vehicleName}</p>
@@ -200,7 +216,8 @@ const MyBookings = () => {
               <div className="mt-4 flex gap-4">
                 {booking.status !== 'COMPLETED' && booking.status !== 'CANCELLED' && (
                   <>
-                    {booking.status === 'CONFIRMED' && (
+                    {/* Super Admin cannot complete payment - only customers can */}
+                    {booking.status === 'CONFIRMED' && userRole !== 'SUPER_ADMIN' && (
                       <Link
                         to={`/booking/${booking.id}`}
                         className="btn-primary"
@@ -213,12 +230,16 @@ const MyBookings = () => {
                         ⏳ Waiting for admin approval
                       </div>
                     )}
-                    <button
-                      onClick={() => handleCancel(booking.id)}
-                      className="btn-danger"
-                    >
-                      Cancel Booking
-                    </button>
+                    {/* Super Admin cannot cancel bookings - they can only view */}
+                    {userRole !== 'SUPER_ADMIN' && (
+                      <button
+                        onClick={() => handleCancel(booking.id)}
+                        disabled={cancellingId === booking.id}
+                        className={`btn-danger ${cancellingId === booking.id ? 'opacity-50 cursor-not-allowed' : ''}`}
+                      >
+                        {cancellingId === booking.id ? 'Cancelling...' : 'Cancel Booking'}
+                      </button>
+                    )}
                   </>
                 )}
                 <Link

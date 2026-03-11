@@ -16,6 +16,8 @@ public class BookingDTO {
     private String userName;  // Customer name for admin/super admin views
     private Long vehicleId;
     private String vehicleName;
+    private Long ownerId;     // Vehicle owner admin ID (for Super Admin view)
+    private String ownerName; // Vehicle owner admin name (for Super Admin view)
     private LocalDate startDate;
     private LocalDate endDate;
     private String pickupLocation;
