@@ -9,7 +9,7 @@ const Landing = () => {
         <p className="text-xl mb-8 text-blue-100">Book your perfect vehicle today</p>
         
         <div className="bg-white bg-opacity-20 backdrop-blur-lg rounded-lg p-8 mb-8">
-          <p className="text-lg mb-6">Welcome to our vehicle rental platform. Browse our collection of vehicles and book your next adventure.</p>
+          <p className="text-lg mb-6">Welcome to RentRyd Go. Browse our collection of vehicles and book your next adventure.</p>
           
           <div className="space-y-4">
             <Link 

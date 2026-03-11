@@ -86,7 +86,7 @@ const Navbar = () => {
       <div className="max-w-7xl mx-auto px-4 py-4">
         <div className="flex justify-between items-center">
           <Link to="/" className="text-2xl font-bold">
-            VehicleRental
+            RentRyd Go
           </Link>
 
           <div className="hidden md:flex gap-6 items-center">

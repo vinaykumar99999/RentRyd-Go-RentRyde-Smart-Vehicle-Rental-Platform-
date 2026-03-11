@@ -62,7 +62,7 @@ const Invoice = () => {
         <div className="grid grid-cols-2 gap-8 mb-8">
           {/* Company Info */}
           <div>
-            <h3 className="font-bold mb-2">VehicleRental System</h3>
+            <h3 className="font-bold mb-2">RentRyd Go</h3>
             <p className="text-gray-600">123 Main Street</p>
             <p className="text-gray-600">City, Country</p>
             <p className="text-gray-600">info@vehiclerental.com</p>
@@ -156,8 +156,8 @@ const Invoice = () => {
 
         {/* Footer */}
         <div className="text-center text-gray-600 text-sm pt-8 border-t">
-          <p>Thank you for choosing VehicleRental System!</p>
-          <p className="mt-2">For questions or support, contact: support@vehiclerental.com</p>
+          <p>Thank you for choosing RentRyd Go!</p>
+          <p className="mt-2">For questions or support, contact: support@rentrydgo.com</p>
         </div>
       </div>
 

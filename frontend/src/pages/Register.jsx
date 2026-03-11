@@ -73,7 +73,7 @@ const Register = () => {
             <span className="text-4xl">🚗</span>
           </div>
           <h1 className="text-3xl font-bold text-white">Create Account</h1>
-          <p className="text-blue-200 mt-2">Join VehicleRental today</p>
+          <p className="text-blue-200 mt-2">Join RentRyd Go today</p>
         </div>
 
         <div className="bg-white rounded-3xl shadow-2xl p-8">

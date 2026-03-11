@@ -63,7 +63,7 @@ const Login = () => {
             <span className="text-4xl">🚗</span>
           </div>
           <h1 className="text-3xl font-bold text-white">Welcome Back</h1>
-          <p className="text-blue-200 mt-2">Sign in to continue to VehicleRental</p>
+          <p className="text-blue-200 mt-2">Sign in to continue to RentRyd Go</p>
         </div>
 
         {/* Login Form */}
